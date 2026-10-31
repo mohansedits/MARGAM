@@ -1,0 +1,28 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Local YOLO runtime and uploaded traffic footage
+.venv-yolo/
+uploads/
+__pycache__/
+*.pt
+
+# Persistent session database
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Python virtual environment
+.venv/
+venv/
+
+
+# Local backup files
+*.backup

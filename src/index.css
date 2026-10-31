@@ -1,0 +1,179 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+:root {
+  --radius: 0.875rem;
+  --background: oklch(98.5% 0.004 160);
+  --foreground: oklch(22% 0.04 255);
+  --card: oklch(100% 0 0);
+  --card-foreground: oklch(22% 0.04 255);
+  --popover: oklch(100% 0 0);
+  --popover-foreground: oklch(22% 0.04 255);
+  --primary: oklch(60% 0.15 158);
+  --primary-foreground: oklch(99% 0 0);
+  --primary-glow: oklch(78% 0.19 155);
+  --secondary: oklch(26% 0.05 255);
+  --secondary-foreground: oklch(98% 0 0);
+  --muted: oklch(96% 0.006 250);
+  --muted-foreground: oklch(48% 0.03 255);
+  --accent: oklch(95% 0.04 158);
+  --accent-foreground: oklch(35% 0.09 158);
+  --destructive: oklch(58% 0.22 27);
+  --destructive-foreground: oklch(99% 0 0);
+  --warning: oklch(74% 0.16 60);
+  --warning-foreground: oklch(30% 0.08 50);
+  --info: oklch(58% 0.13 245);
+  --road: oklch(86% 0.01 250);
+  --map: oklch(95.5% 0.008 160);
+  --block: oklch(93% 0.01 250);
+  --border: oklch(91% 0.01 250);
+  --input: oklch(91% 0.01 250);
+  --ring: oklch(60% 0.15 158);
+
+  /* Custom MARGAM color palette */
+  --color-charcoal-black: #111315;
+  --color-deep-charcoal: #191D20;
+  --color-forest-green: #14532D;
+  --color-green-accent: #22C55E;
+  --color-crimson-red: #DC2626;
+  --color-soft-white: #F5F7F6;
+  --color-muted-grey: #9CA3AF;
+}
+
+@theme {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-glow: var(--primary-glow);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-road: var(--road);
+  --color-map: var(--map);
+  --color-block: var(--block);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Custom MARGAM colors */
+  --color-charcoal-black: var(--color-charcoal-black);
+  --color-deep-charcoal: var(--color-deep-charcoal);
+  --color-forest-green: var(--color-forest-green);
+  --color-green-accent: var(--color-green-accent);
+  --color-crimson-red: var(--color-crimson-red);
+  --color-soft-white: var(--color-soft-white);
+  --color-muted-grey: var(--color-muted-grey);
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--background);
+  color: var(--foreground);
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+code, kbd, samp, pre {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.glow-green {
+  filter: drop-shadow(0 0 6px var(--primary-glow));
+}
+
+.route-flow {
+  stroke-dasharray: 14 10;
+  animation: dash 1s linear infinite;
+}
+
+@keyframes dash {
+  to {
+    stroke-dashoffset: -40px;
+  }
+}
+
+.fade-up {
+  animation: fadeUp 0.35s ease-out both;
+}
+
+@keyframes fadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.pulse-ring {
+  animation: pulseRing 1.6s ease-out infinite;
+}
+
+@keyframes pulseRing {
+  0% {
+    r: 10px;
+    opacity: 0.7;
+  }
+  to {
+    r: 28px;
+    opacity: 0;
+  }
+}
+
+.bg-map {
+  background-color: var(--map);
+}
+
+.shadow-soft {
+  box-shadow: var(--shadow-soft);
+}
+
+/* Leaflet map enhancements */
+.leaflet-container {
+  font-family: inherit;
+  z-index: 10;
+}
+
+.leaflet-control-zoom {
+  border-radius: 0.75rem !important;
+  overflow: hidden;
+  border: 1px solid var(--border) !important;
+  box-shadow: var(--shadow-soft) !important;
+}
+
+.leaflet-control-zoom a {
+  background-color: var(--card) !important;
+  color: var(--foreground) !important;
+}
+
+.leaflet-control-zoom a:hover {
+  background-color: var(--muted) !important;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 0.75rem !important;
+  background-color: var(--card) !important;
+  color: var(--foreground) !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important;
+  border: 1px solid var(--border) !important;
+}
+
+.leaflet-popup-tip {
+  background-color: var(--card);
+}
