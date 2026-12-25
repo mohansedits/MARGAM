@@ -17,7 +17,7 @@ import { Card, CardHeader } from './ui/Card';
 import { searchAddressOSM } from '../services/routingService';
 
 const selectClass =
-  'mt-1 w-full rounded-xl border border-input bg-background px-3 py-2.5 text-xs sm:text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring';
+  'mt-1 w-full rounded-xl border border-input fill-card px-3 py-2.5 text-xs sm:text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring shadow-soft';
 
 export function StartEmergencyForm() {
   const {
@@ -100,7 +100,7 @@ export function StartEmergencyForm() {
               <button
                 type="button"
                 onClick={swapDirection}
-                className="flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[11px] font-bold text-muted-foreground shadow-sm transition hover:bg-muted hover:text-foreground cursor-pointer"
+                className="flex items-center gap-1.5 rounded-full border border-border fill-card px-3 py-1 text-[11px] font-bold text-fg-muted shadow-soft transition-colors hover:bg-muted hover:text-foreground hover:border-border cursor-pointer"
                 title="Swap Direction"
               >
                 <ArrowUpDown className="size-3 text-primary" />
@@ -142,7 +142,7 @@ export function StartEmergencyForm() {
                   placeholder={`Search custom street/address in ${currentCity.name}…`}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full rounded-xl border border-input bg-background pl-8 pr-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="w-full rounded-xl border border-input fill-card pl-8 pr-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring shadow-soft"
                 />
               </div>
               <button
@@ -155,7 +155,7 @@ export function StartEmergencyForm() {
             </div>
 
             {searchResults.length > 0 && (
-              <div className="absolute z-30 mt-1 max-h-48 w-full overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-xl">
+              <div className="absolute z-30 mt-1 max-h-48 w-full overflow-y-auto rounded-xl border border-border fill-card p-1 shadow-medium">
                 {searchResults.map((res, i) => (
                   <button
                     key={i}
@@ -171,7 +171,7 @@ export function StartEmergencyForm() {
                       setSearchResults([]);
                       setSearchQuery('');
                     }}
-                    className="block w-full text-left rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-muted"
+                    className="block w-full text-left rounded-lg px-2.5 py-1.5 text-xs font-semibold text-foreground hover:bg-muted transition-colors"
                   >
                     {res.name}
                   </button>
@@ -214,7 +214,7 @@ export function StartEmergencyForm() {
           <button
             onClick={() => setDirection(startPoint, destPoint)}
             disabled={analyzing}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-secondary px-4 py-3.5 text-sm font-bold text-secondary-foreground shadow-sm transition hover:opacity-90 disabled:opacity-60 cursor-pointer"
+            className="flex w-full items-center justify-center gap-2 rounded-xl fill-secondary text-secondary-foreground shadow-soft transition-colors hover:bg-secondary/90 disabled:opacity-60 cursor-pointer"
           >
             {analyzing ? (
               <LoaderCircle className="size-5 animate-spin" />
@@ -226,13 +226,13 @@ export function StartEmergencyForm() {
         </div>
 
         {/* Right Preview Card */}
-        <div className="flex flex-col justify-between rounded-xl border border-border bg-background/60 p-4">
+        <div className="flex flex-col justify-between rounded-xl border border-border fill-card p-4 shadow-soft">
           {hasRoute ? (
             <div className="fade-up space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-primary">
                   <CircleCheck className="size-5" />
-                  <span className="text-xs font-extrabold uppercase tracking-wide">
+                  <span className="text-xs font-extrabold uppercase tracking-wide text-primary">
                     Direction Active
                   </span>
                 </div>
@@ -241,13 +241,13 @@ export function StartEmergencyForm() {
                 </span>
               </div>
 
-              <div className="rounded-lg bg-card p-2.5 text-xs text-muted-foreground">
+              <div className="rounded-lg fill-card p-2.5 text-xs text-fg-muted shadow-soft">
                 <div className="font-bold text-foreground truncate">
-                  <span className="text-blue-600 font-extrabold mr-1">FROM:</span>
+                  <span className="text-secondary font-extrabold mr-1">FROM:</span>
                   {startPoint.name}
                 </div>
                 <div className="font-bold text-foreground truncate mt-1">
-                  <span className="text-red-600 font-extrabold mr-1">TO:</span>
+                  <span className="text-danger font-extrabold mr-1">TO:</span>
                   {destPoint.name}
                 </div>
               </div>
@@ -268,7 +268,7 @@ export function StartEmergencyForm() {
 
               {/* Turn-by-Turn Expandable Steps */}
               {routeSteps.length > 0 && (
-                <div className="rounded-lg border border-border bg-card p-2.5 text-xs">
+                <div className="rounded-lg border border-border fill-card p-2.5 text-xs shadow-soft">
                   <button
                     type="button"
                     onClick={() => setShowSteps(!showSteps)}
@@ -282,7 +282,7 @@ export function StartEmergencyForm() {
                   </button>
 
                   {showSteps ? (
-                    <ol className="mt-2 max-h-36 divide-y divide-border overflow-y-auto pr-1 text-[11px] text-muted-foreground space-y-1">
+                    <ol className="mt-2 max-h-36 divide-y divide-border overflow-y-auto pr-1 text-[11px] text-fg-muted space-y-1">
                       {routeSteps.map((step, idx) => (
                         <li key={idx} className="pt-1.5 pb-1 flex items-start gap-1.5">
                           <span className="font-mono font-bold text-primary shrink-0">{idx + 1}.</span>
@@ -296,7 +296,7 @@ export function StartEmergencyForm() {
                       ))}
                     </ol>
                   ) : (
-                    <p className="mt-1 text-muted-foreground truncate text-[11px]">
+                    <p className="mt-1 text-fg-muted truncate text-[11px]">
                       {routeSteps[0]?.instruction || 'Proceed onto main arterial'}
                     </p>
                   )}
@@ -306,7 +306,7 @@ export function StartEmergencyForm() {
               <button
                 onClick={startRoute}
                 disabled={phase === 'running'}
-                className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-extrabold text-primary-foreground shadow-soft transition hover:brightness-105 active:scale-[0.99] disabled:opacity-60 cursor-pointer"
+                className="w-full rounded-xl fill-primary text-primary-foreground shadow-soft transition-colors hover:bg-primary/90 active:scale-[0.99] disabled:opacity-60 cursor-pointer"
               >
                 {phase === 'running' ? 'AMBULANCE EN ROUTE' : 'DISPATCH AMBULANCE ON THIS DIRECTION'}
               </button>
@@ -314,7 +314,7 @@ export function StartEmergencyForm() {
           ) : (
             <div className="grid h-full place-items-center py-6 text-center">
               <div>
-                <Building2 className="mx-auto size-9 text-muted-foreground opacity-60" />
+                <Building2 className="mx-auto size-9 text-fg-muted opacity-60" />
                 <p className="mt-2 text-sm font-bold text-foreground">
                   Computing initial direction…
                 </p>

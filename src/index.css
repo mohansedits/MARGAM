@@ -2,99 +2,248 @@
 @import "leaflet/dist/leaflet.css";
 
 :root {
-  --radius: 0.875rem;
-  --background: oklch(98.5% 0.004 160);
-  --foreground: oklch(22% 0.04 255);
-  --card: oklch(100% 0 0);
-  --card-foreground: oklch(22% 0.04 255);
-  --popover: oklch(100% 0 0);
-  --popover-foreground: oklch(22% 0.04 255);
-  --primary: oklch(60% 0.15 158);
-  --primary-foreground: oklch(99% 0 0);
-  --primary-glow: oklch(78% 0.19 155);
-  --secondary: oklch(26% 0.05 255);
-  --secondary-foreground: oklch(98% 0 0);
-  --muted: oklch(96% 0.006 250);
-  --muted-foreground: oklch(48% 0.03 255);
-  --accent: oklch(95% 0.04 158);
-  --accent-foreground: oklch(35% 0.09 158);
-  --destructive: oklch(58% 0.22 27);
-  --destructive-foreground: oklch(99% 0 0);
-  --warning: oklch(74% 0.16 60);
-  --warning-foreground: oklch(30% 0.08 50);
-  --info: oklch(58% 0.13 245);
-  --road: oklch(86% 0.01 250);
-  --map: oklch(95.5% 0.008 160);
-  --block: oklch(93% 0.01 250);
-  --border: oklch(91% 0.01 250);
-  --input: oklch(91% 0.01 250);
-  --ring: oklch(60% 0.15 158);
+  /* ── Radius ───────────────────────────────────────────── */
+  --radius: 0.75rem;
 
-  /* Custom MARGAM color palette */
-  --color-charcoal-black: #111315;
-  --color-deep-charcoal: #191D20;
-  --color-forest-green: #14532D;
-  --color-green-accent: #22C55E;
-  --color-crimson-red: #DC2626;
-  --color-soft-white: #F5F7F6;
-  --color-muted-grey: #9CA3AF;
+  /* ── Light theme primitives ── */
+  /* Main background */
+  --color-bg-main: #F6F8FC;
+  /* Cards and panels */
+  --color-bg-card: #FFFFFF;
+  /* Subtle surface for secondary areas */
+  --color-bg-surface: #F1F4F8;
+  /* Muted surface for inactive states */
+  --color-bg-muted: #E9EDF2;
+
+  /* ── Text ── */
+  --color-fg: #172033;
+  --color-fg-muted: #64748B;
+  --color-fg-subtle: #94A3B8;
+  --color-fg-inverse: #FFFFFF;
+
+  /* ── Primary accent ── */
+  --color-primary: #0D9488;
+  --color-primary-foreground: #FFFFFF;
+  --color-primary-surface: #E0F2F1;
+  --color-primary-hover: #0F766E;
+
+  /* ── Secondary accent ── */
+  --color-secondary: #2563EB;
+  --color-secondary-foreground: #FFFFFF;
+  --color-secondary-surface: #DBEAFE;
+
+  /* ── Borders ── */
+  --color-border: #E5EAF1;
+  --color-border-hover: #CBD5E1;
+  --color-input: #E5EAF1;
+  --color-ring: #0D9488;
+
+  /* ── Operational states ── */
+  --color-success: #16A34A;
+  --color-success-foreground: #FFFFFF;
+  --color-success-surface: #DCFCE7;
+  --color-warning: #D97706;
+  --color-warning-foreground: #FFFFFF;
+  --color-warning-surface: #FEF3C7;
+  --color-danger: #DC2626;
+  --color-danger-foreground: #FFFFFF;
+  --color-danger-surface: #FEE2E2;
+
+  /* ── Shadows ── */
+  --shadow-soft: 0 1px 3px 0 rgb(0 0 0 / 0.08), 0 1px 2px -1px rgb(0 0 0 / 0.04);
+  --shadow-medium: 0 4px 6px -1px rgb(0 0 0 / 0.06), 0 2px 4px -2px rgb(0 0 0 / 0.04);
+  --shadow-inner: inset 0 1px 2px rgb(0 0 0 / 0.03);
+
+  /* ── Typography scale ── */
+  --text-display: 2.5rem / 1.1;
+  --text-h1: 1.875rem / 1.2;
+  --text-h2: 1.5rem / 1.25;
+  --text-h3: 1.25rem / 1.3;
+  --text-lg: 1.125rem / 1.5;
+  --text-base: 1rem / 1.6;
+  --text-sm: 0.875rem / 1.5;
+  --text-xs: 0.75rem / 1.5;
+  --text-caption: 0.6875rem / 1.4;
 }
 
 @theme {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary-glow: var(--primary-glow);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
-  --color-info: var(--info);
-  --color-road: var(--road);
-  --color-map: var(--map);
-  --color-block: var(--block);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
+  /* Backgrounds */
+  --color-background: var(--color-bg-main);
+  --color-foreground: var(--color-fg);
 
-  /* Custom MARGAM colors */
-  --color-charcoal-black: var(--color-charcoal-black);
-  --color-deep-charcoal: var(--color-deep-charcoal);
-  --color-forest-green: var(--color-forest-green);
-  --color-green-accent: var(--color-green-accent);
-  --color-crimson-red: var(--color-crimson-red);
-  --color-soft-white: var(--color-soft-white);
-  --color-muted-grey: var(--color-muted-grey);
+  --color-card: var(--color-bg-card);
+  --color-card-foreground: var(--color-fg);
+  --color-popover: var(--color-bg-card);
+  --color-popover-foreground: var(--color-fg);
+
+  /* Primary */
+  --color-primary: var(--color-primary);
+  --color-primary-foreground: var(--color-primary-foreground);
+
+  /* Secondary */
+  --color-secondary: var(--color-secondary);
+  --color-secondary-foreground: var(--color-secondary-foreground);
+
+  /* Muted */
+  --color-muted: var(--color-bg-muted);
+  --color-muted-foreground: var(--color-fg-muted);
+
+  /* Border / input / ring */
+  --color-border: var(--color-border);
+  --color-input: var(--color-input);
+  --color-ring: var(--color-ring);
+
+  /* Radius */
+  --radius: var(--radius);
+
+  /* Shadows */
+  --shadow-soft: 0 1px 3px 0 rgb(0 0 0 / 0.08), 0 1px 2px -1px rgb(0 0 0 / 0.04);
+  --shadow-medium: 0 4px 6px -1px rgb(0 0 0 / 0.06), 0 2px 4px -2px rgb(0 0 0 / 0.04);
+
+  /* Custom MARGAM colors (light theme) */
+  --color-bg-main: var(--color-bg-main);
+  --color-bg-card: var(--color-bg-card);
+  --color-bg-surface: var(--color-bg-surface);
+  --color-fg: var(--color-fg);
+  --color-fg-muted: var(--color-fg-muted);
+  --color-fg-subtle: var(--color-fg-subtle);
+  --color-primary: var(--color-primary);
+  --color-primary-surface: var(--color-primary-surface);
+  --color-primary-hover: var(--color-primary-hover);
+  --color-secondary: var(--color-secondary);
+  --color-secondary-surface: var(--color-secondary-surface);
+  --color-success: var(--color-success);
+  --color-success-surface: var(--color-success-surface);
+  --color-warning: var(--color-warning);
+  --color-warning-surface: var(--color-warning-surface);
+  --color-danger: var(--color-danger);
+  --color-danger-surface: var(--color-danger-surface);
 }
 
-body {
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background-color: var(--background);
-  color: var(--foreground);
-  margin: 0;
-  padding: 0;
-  -webkit-font-smoothing: antialiased;
+@layer base {
+  body {
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont,
+      "Segoe UI", Roboto, sans-serif;
+    background-color: var(--color-bg-main);
+    color: var(--color-fg);
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
+      Consolas, monospace;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--color-fg);
+  }
+
+  h1 {
+    font-size: var(--text-display);
+  }
+  h2 {
+    font-size: var(--text-h2);
+  }
+  h3 {
+    font-size: var(--text-h3);
+  }
 }
 
-code, kbd, samp, pre {
-  font-family: 'JetBrains Mono', monospace;
+@layer components {
+  /* ── Utility fills ── */
+  .fill-main {
+    background: var(--color-bg-main);
+  }
+  .fill-card {
+    background: var(--color-bg-card);
+  }
+  .fill-surface {
+    background: var(--color-bg-surface);
+  }
+  .fill-muted {
+    background: var(--color-bg-muted);
+  }
+  .fill-primary-surface {
+    background: var(--color-primary-surface);
+  }
+  .fill-success-surface {
+    background: var(--color-success-surface);
+  }
+  .fill-warning-surface {
+    background: var(--color-warning-surface);
+  }
+  .fill-danger-surface {
+    background: var(--color-danger-surface);
+  }
+
+  /* Solid accent fills used on buttons, badges and map pins */
+  .fill-primary {
+    background: var(--color-primary);
+  }
+  .fill-secondary {
+    background: var(--color-secondary);
+  }
+  .fill-success {
+    background: var(--color-success);
+  }
+  .fill-warning {
+    background: var(--color-warning);
+  }
+  .fill-danger {
+    background: var(--color-danger);
+  }
+
+  .border-main {
+    border-color: var(--color-border);
+  }
+  .border-hover {
+    border-color: var(--color-border-hover);
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* ── Shadows ── */
+  .shadow-soft {
+    box-shadow: var(--shadow-soft);
+  }
+  .shadow-medium {
+    box-shadow: var(--shadow-medium);
+  }
+
+  /* ── Transitions ── */
+  .transition-smooth {
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* ── Reduced motion ── */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
-.glow-green {
-  filter: drop-shadow(0 0 6px var(--primary-glow));
-}
-
+/* ── Existing animations (kept, light theme adapted) ── */
 .route-flow {
   stroke-dasharray: 14 10;
   animation: dash 1s linear infinite;
@@ -107,13 +256,13 @@ code, kbd, samp, pre {
 }
 
 .fade-up {
-  animation: fadeUp 0.35s ease-out both;
+  animation: fadeUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes fadeUp {
   0% {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -136,44 +285,103 @@ code, kbd, samp, pre {
   }
 }
 
-.bg-map {
-  background-color: var(--map);
+/* Emergency vehicle marker pulse (used by the map vehicle halo) */
+.vehicle-pulse {
+  animation: vehiclePulse 1.4s ease-out infinite;
 }
 
-.shadow-soft {
-  box-shadow: var(--shadow-soft);
+@keyframes vehiclePulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.85;
+  }
+  70% {
+    transform: scale(1.45);
+    opacity: 0.25;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
 }
 
-/* Leaflet map enhancements */
+/* ── Leaflet map overrides (light theme) ─────────────────── */
 .leaflet-container {
   font-family: inherit;
   z-index: 10;
+  background: var(--color-bg-card) !important;
 }
 
 .leaflet-control-zoom {
-  border-radius: 0.75rem !important;
-  overflow: hidden;
-  border: 1px solid var(--border) !important;
+  border-radius: var(--radius) !important;
+  overflow: hidden !important;
+  border: 1px solid var(--color-border) !important;
   box-shadow: var(--shadow-soft) !important;
+  background: var(--color-bg-card) !important;
 }
 
 .leaflet-control-zoom a {
-  background-color: var(--card) !important;
-  color: var(--foreground) !important;
+  background-color: var(--color-bg-card) !important;
+  color: var(--color-fg) !important;
+  border: 1px solid var(--color-border) !important;
 }
 
 .leaflet-control-zoom a:hover {
-  background-color: var(--muted) !important;
+  background-color: var(--color-bg-muted) !important;
 }
 
 .leaflet-popup-content-wrapper {
-  border-radius: 0.75rem !important;
-  background-color: var(--card) !important;
-  color: var(--foreground) !important;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important;
-  border: 1px solid var(--border) !important;
+  border-radius: var(--radius) !important;
+  background-color: var(--color-bg-card) !important;
+  color: var(--color-fg) !important;
+  box-shadow: var(--shadow-medium) !important;
+  border: 1px solid var(--color-border) !important;
 }
 
 .leaflet-popup-tip {
-  background-color: var(--card);
+  background-color: var(--color-bg-card);
+}
+
+.leaflet-container a.leaflet-popup-close-button {
+  color: var(--color-fg-muted) !important;
+}
+
+/* --- Layout overflow guards (UI polish) --- */
+html, body, #root { min-width: 0; }
+body { overflow-x: hidden; }
+main { min-width: 0; overflow-x: clip; }
+/* Images/videos keep Tailwind Preflight's max-width/height defaults so utility
+   classes like h-10 / h-8 on the logo are not overridden by unlayered CSS. */
+pre, code { overflow-wrap: anywhere; word-break: break-word; }
+.recharts-responsive-container { min-width: 0 !important; }
+table { width: 100%; border-collapse: collapse; }
+th, td { min-width: 0; vertical-align: top; }
+
+/* Prevent long text from forcing horizontal overflow */
+h1, h2, h3, h4, h5, h6, p, span, a, button, label, dt, dd, li {
+  overflow-wrap: break-word;
+}
+
+/* ── Emergency Corridor typography scope ────────────────────
+   The global --text-* tokens combine size and line-height with "/",
+   which is invalid for font-size, so Tailwind text-* utilities would fall
+   back to the inherited 16px. Restore Tailwind's single-value tokens inside
+   the Emergency Corridor page only so its type scale renders as authored. */
+.emergency-scope {
+  --text-display: 2.5rem;
+  --text-display--line-height: 1.1;
+  --text-h1: 1.875rem;
+  --text-h1--line-height: 1.2;
+  --text-h2: 1.5rem;
+  --text-h2--line-height: 1.25;
+  --text-h3: 1.25rem;
+  --text-h3--line-height: 1.3;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5;
+  --text-base: 1rem;
+  --text-base--line-height: 1.6;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.5;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.5;
 }

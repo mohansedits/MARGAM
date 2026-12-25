@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import cv2
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile, Request, Request
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse, JSONResponse
 from fastapi.exception_handlers import RequestValidationError
@@ -52,11 +52,72 @@ FRAME_SAMPLE_RATE = int(os.getenv("YOLO_FRAME_SAMPLE_RATE", "1"))  # Process eve
 FRAME_SKIP_LOG_INTERVAL = 30  # Log skip stats every N frames
 _frame_counter = 0  # Frame counter for sampling
 
+# Security: API key for sensitive endpoints
+API_KEY = os.getenv("MARGAM_API_KEY", "")
+
 # Security: rate limiting
 RATE_LIMIT_WINDOW = 60  # seconds
-RATE_LIMIT_MAX_REQUESTS = 60  # requests per window
+RATE_LIMIT_MAX_REQUESTS = 300  # requests per window (increased for frontend polling)
 _rate_limit_clients: Dict[str, List[float]] = {}
 _rate_limit_lock = threading.Lock()
+
+# Endpoints exempt from rate limiting. These are lightweight, read-only, and
+# polled frequently by the frontend. Exempting them prevents legitimate UI
+# polling from exhausting the rate limit while security-sensitive endpoints
+# (upload, session delete, incident acknowledge, etc.) remain protected.
+_RATE_LIMIT_EXEMPT_PATHS = {
+    "/api/health",
+    "/api/status",
+    "/api/traffic/status",
+    "/api/traffic/congestion",
+    "/api/traffic/behavior",
+    "/api/traffic/throughput",
+}
+
+app = FastAPI(title="MARGAM YOLO Traffic Vision API")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        # Production origins (configure via CORS_ORIGINS env var, comma-separated)
+        *(os.getenv("CORS_ORIGINS", "").split(",") if os.getenv("CORS_ORIGINS") else []),
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Security headers middleware
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
+
+@app.middleware("http")
+async def auth_middleware(request: Request, call_next):
+    # Read-only GET endpoints are public — the frontend needs them without auth.
+    # Never embed MARGAM_API_KEY in VITE_ variables or browser JavaScript.
+    if request.method == "GET":
+        return await call_next(request)
+
+    # State-changing operations require API key when configured.
+    # MARGAM_API_KEY is backend-only; never ship it to the browser.
+    path = request.url.path
+    api_key = request.headers.get("X-API-Key")
+    if API_KEY and api_key != API_KEY:
+        return JSONResponse(
+            status_code=401,
+            content={"success": False, "error": "Invalid or missing API key"},
+            headers=_cors_headers(request),
+        )
+    return await call_next(request)
 
 
 def _check_rate_limit(client_ip: str) -> bool:
@@ -74,25 +135,40 @@ def _check_rate_limit(client_ip: str) -> bool:
         _rate_limit_clients[client_ip].append(now)
         return True
 
+def _cors_headers(request: Request) -> dict[str, str]:
+    """Return CORS headers for error responses that bypass the CORSMiddleware."""
+    origin = request.headers.get("origin", "")
+    allowed_origins = [
+        "http://localhost:3000", "http://127.0.0.1:3000",
+        "http://localhost:5173", "http://127.0.0.1:5173",
+    ]
+    # Add production origins from CORS_ORIGINS env var
+    cors_env = os.getenv("CORS_ORIGINS", "")
+    if cors_env:
+        allowed_origins.extend([o.strip() for o in cors_env.split(",") if o.strip()])
+    # Only echo back the origin if it's in the allowlist; otherwise omit the header
+    if origin and origin in allowed_origins:
+        return {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Credentials": "true",
+            "Access-Control-Allow-Methods": "*",
+            "Access-Control-Allow-Headers": "*",
+        }
+    return {}
 
-app = FastAPI(title="MARGAM YOLO Traffic Vision API")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000",
-                   "http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 @app.middleware("http")
 async def rate_limit_middleware(request: Request, call_next):
     client_ip = request.client.host if request.client else "unknown"
-    if not _check_rate_limit(client_ip):
+    path = request.url.path
+    # Exempt lightweight health/status endpoints from rate limiting so frontend
+    # polling does not exhaust the rate limit and block security-sensitive calls.
+    if path not in _RATE_LIMIT_EXEMPT_PATHS and not _check_rate_limit(client_ip):
         logger.warning("Rate limit exceeded for %s", client_ip)
         return JSONResponse(
             status_code=429,
             content={"success": False, "error": "Rate limit exceeded. Try again later."},
+            headers=_cors_headers(request),
         )
     return await call_next(request)
 
@@ -209,144 +285,152 @@ def init_db() -> None:
         row = cursor.fetchone()
         current_version = row[0] if row else 0
 
+        # Create all tables idempotently. CREATE TABLE IF NOT EXISTS is a no-op
+        # when the table already exists, so this is safe to run on every
+        # startup. It ensures tables added in later code versions (e.g.
+        # incidents, congestion_history) are created even if the database was
+        # initialized by an older code version that already recorded
+        # schema_version = 1. Without this, GET /api/incidents and
+        # GET /api/traffic/session-congestion/{session_id} return 500 because
+        # their tables are missing from the database.
+        # Sessions table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                source_name TEXT NOT NULL,
+                video_filename TEXT,
+                started_at TEXT NOT NULL,
+                ended_at TEXT,
+                total_frames_processed INTEGER DEFAULT 0,
+                tracking_active INTEGER DEFAULT 0,
+                created_at TEXT NOT NULL,
+                lat REAL,
+                lng REAL,
+                location_name TEXT
+            )
+        """)
+        # Migration: add location columns if they don't exist (for existing databases)
+        cursor.execute("PRAGMA table_info(sessions)")
+        columns = [row[1] for row in cursor.fetchall()]
+        if 'lat' not in columns:
+            cursor.execute("ALTER TABLE sessions ADD COLUMN lat REAL")
+        if 'lng' not in columns:
+            cursor.execute("ALTER TABLE sessions ADD COLUMN lng REAL")
+        if 'location_name' not in columns:
+            cursor.execute("ALTER TABLE sessions ADD COLUMN location_name TEXT")
+        # Session counts per class - with unique constraint for upsert
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS session_counts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id INTEGER NOT NULL,
+                class_name TEXT NOT NULL,
+                current_count INTEGER DEFAULT 0,
+                unique_count INTEGER DEFAULT 0,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE,
+                UNIQUE(session_id, class_name)
+            )
+        """)
+        # Session metrics (aggregated)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS session_metrics (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id INTEGER NOT NULL,
+                avg_fps REAL DEFAULT 0,
+                avg_latency_ms REAL DEFAULT 0,
+                max_fps REAL DEFAULT 0,
+                min_fps REAL DEFAULT 0,
+                total_unique_vehicles INTEGER DEFAULT 0,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+            )
+        """)
+        # Indexes for query performance
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_sessions_started_at ON sessions(started_at DESC)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_session_counts_session_id ON session_counts(session_id)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_session_metrics_session_id ON session_metrics(session_id)")
+
+        # Traffic intelligence tables
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS traffic_observations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id INTEGER NOT NULL,
+                frame_number INTEGER NOT NULL,
+                timestamp TEXT NOT NULL,
+                vehicle_count INTEGER NOT NULL,
+                unique_count INTEGER NOT NULL,
+                counts_json TEXT NOT NULL,
+                unique_counts_json TEXT NOT NULL,
+                fps REAL NOT NULL,
+                latency_ms REAL NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+            )
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS congestion_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id INTEGER NOT NULL,
+                score REAL NOT NULL,
+                category TEXT NOT NULL,
+                confidence REAL NOT NULL,
+                density REAL NOT NULL,
+                slow_ratio REAL NOT NULL,
+                stopped_ratio REAL NOT NULL,
+                density_trend TEXT NOT NULL,
+                data_quality TEXT NOT NULL,
+                details_json TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+            )
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS throughput_counts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id INTEGER NOT NULL,
+                class_name TEXT NOT NULL,
+                crossing_count INTEGER DEFAULT 0,
+                unique_tracks_crossed INTEGER DEFAULT 0,
+                measurement_window_seconds REAL NOT NULL,
+                vehicles_per_minute REAL NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+            )
+        """)
+        # Indexes for traffic intelligence tables
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_traffic_obs_session ON traffic_observations(session_id)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_congestion_hist_session ON congestion_history(session_id)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_throughput_session ON throughput_counts(session_id)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_traffic_obs_timestamp ON traffic_observations(timestamp)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_congestion_hist_timestamp ON congestion_history(created_at)")
+
+        # Incident/Anomaly detection table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS incidents (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id INTEGER NOT NULL,
+                incident_type TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                confidence REAL NOT NULL,
+                description TEXT NOT NULL,
+                evidence_json TEXT NOT NULL,
+                acknowledged INTEGER DEFAULT 0,
+                acknowledged_at TEXT,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+            )
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_incidents_session ON incidents(session_id)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_incidents_created_at ON incidents(created_at)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_incidents_acknowledged ON incidents(acknowledged)")
+
+        # Record schema version only when it changes
         if current_version < SCHEMA_VERSION:
-            # Sessions table
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS sessions (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    source_name TEXT NOT NULL,
-                    video_filename TEXT,
-                    started_at TEXT NOT NULL,
-                    ended_at TEXT,
-                    total_frames_processed INTEGER DEFAULT 0,
-                    tracking_active INTEGER DEFAULT 0,
-                    created_at TEXT NOT NULL,
-                    lat REAL,
-                    lng REAL,
-                    location_name TEXT
-                )
-            """)
-            # Migration: add location columns if they don't exist (for existing databases)
-            cursor.execute("PRAGMA table_info(sessions)")
-            columns = [row[1] for row in cursor.fetchall()]
-            if 'lat' not in columns:
-                cursor.execute("ALTER TABLE sessions ADD COLUMN lat REAL")
-            if 'lng' not in columns:
-                cursor.execute("ALTER TABLE sessions ADD COLUMN lng REAL")
-            if 'location_name' not in columns:
-                cursor.execute("ALTER TABLE sessions ADD COLUMN location_name TEXT")
-            # Session counts per class - with unique constraint for upsert
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS session_counts (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    session_id INTEGER NOT NULL,
-                    class_name TEXT NOT NULL,
-                    current_count INTEGER DEFAULT 0,
-                    unique_count INTEGER DEFAULT 0,
-                    updated_at TEXT NOT NULL,
-                    FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE,
-                    UNIQUE(session_id, class_name)
-                )
-            """)
-            # Session metrics (aggregated)
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS session_metrics (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    session_id INTEGER NOT NULL,
-                    avg_fps REAL DEFAULT 0,
-                    avg_latency_ms REAL DEFAULT 0,
-                    max_fps REAL DEFAULT 0,
-                    min_fps REAL DEFAULT 0,
-                    total_unique_vehicles INTEGER DEFAULT 0,
-                    updated_at TEXT NOT NULL,
-                    FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
-                )
-            """)
-            # Indexes for query performance
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_sessions_started_at ON sessions(started_at DESC)")
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_session_counts_session_id ON session_counts(session_id)")
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_session_metrics_session_id ON session_metrics(session_id)")
-
-            # Traffic intelligence tables
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS traffic_observations (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    session_id INTEGER NOT NULL,
-                    frame_number INTEGER NOT NULL,
-                    timestamp TEXT NOT NULL,
-                    vehicle_count INTEGER NOT NULL,
-                    unique_count INTEGER NOT NULL,
-                    counts_json TEXT NOT NULL,
-                    unique_counts_json TEXT NOT NULL,
-                    fps REAL NOT NULL,
-                    latency_ms REAL NOT NULL,
-                    created_at TEXT NOT NULL,
-                    FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
-                )
-            """)
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS congestion_history (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    session_id INTEGER NOT NULL,
-                    score REAL NOT NULL,
-                    category TEXT NOT NULL,
-                    confidence REAL NOT NULL,
-                    density REAL NOT NULL,
-                    slow_ratio REAL NOT NULL,
-                    stopped_ratio REAL NOT NULL,
-                    density_trend TEXT NOT NULL,
-                    data_quality TEXT NOT NULL,
-                    details_json TEXT NOT NULL,
-                    created_at TEXT NOT NULL,
-                    FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
-                )
-            """)
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS throughput_counts (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    session_id INTEGER NOT NULL,
-                    class_name TEXT NOT NULL,
-                    crossing_count INTEGER DEFAULT 0,
-                    unique_tracks_crossed INTEGER DEFAULT 0,
-                    measurement_window_seconds REAL NOT NULL,
-                    vehicles_per_minute REAL NOT NULL,
-                    created_at TEXT NOT NULL,
-                    FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
-                )
-            """)
-            # Indexes for traffic intelligence tables
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_traffic_obs_session ON traffic_observations(session_id)")
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_congestion_hist_session ON congestion_history(session_id)")
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_throughput_session ON throughput_counts(session_id)")
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_traffic_obs_timestamp ON traffic_observations(timestamp)")
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_congestion_hist_timestamp ON congestion_history(created_at)")
-
-            # Incident/Anomaly detection table
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS incidents (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    session_id INTEGER NOT NULL,
-                    incident_type TEXT NOT NULL,
-                    severity TEXT NOT NULL,
-                    confidence REAL NOT NULL,
-                    description TEXT NOT NULL,
-                    evidence_json TEXT NOT NULL,
-                    acknowledged INTEGER DEFAULT 0,
-                    acknowledged_at TEXT,
-                    created_at TEXT NOT NULL,
-                    FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
-                )
-            """)
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_incidents_session ON incidents(session_id)")
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_incidents_created_at ON incidents(created_at)")
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_incidents_acknowledged ON incidents(acknowledged)")
-
-            # Record schema version
             cursor.execute(
                 "INSERT OR REPLACE INTO schema_version (version, applied_at) VALUES (?, ?)",
                 (SCHEMA_VERSION, datetime.now(timezone.utc).isoformat())
             )
-            conn.commit()
+        conn.commit()
 
 
 def create_session(source_name: str, video_filename: str | None, lat: float | None = None, lng: float | None = None, location_name: str | None = None) -> int:
@@ -516,7 +600,13 @@ def get_model() -> YOLO:
     global model
     with model_lock:
         if model is None:
-            model = YOLO(MODEL_NAME)
+            try:
+                model = YOLO(MODEL_NAME)
+            except Exception as exc:
+                raise RuntimeError(
+                    f"YOLO model '{MODEL_NAME}' could not be loaded ({exc}). "
+                    "Place yolov8n.pt in the backend working directory or set YOLO_MODEL to a valid model path."
+                ) from exc
         return model
 
 
@@ -552,8 +642,6 @@ def set_source(path: str | int, name: str, lat: float | None = None, lng: float 
     video_filename = None
     if isinstance(path, str) and not isinstance(path, int):
         video_filename = sanitize_filename(Path(path).name)
-        # Clean up old upload files
-        cleanup_upload_file(video_filename)
 
     with capture_lock:
         old = capture
@@ -1379,12 +1467,28 @@ async def upload_video(
     data = await file.read()
     if len(data) > MAX_UPLOAD_SIZE:
         raise HTTPException(413, f"Video is larger than the {MAX_UPLOAD_SIZE // (1024*1024)} MB upload limit.")
+    try:
+        get_model()
+    except Exception as exc:
+        raise HTTPException(503, str(exc)) from exc
+
     destination.write_bytes(data)
     logger.info("Uploaded video: %s (%d bytes)", safe_name, len(data))
     try:
         set_source(str(destination), safe_name, lat, lng, location_name)
     except ValueError as exc:
+        destination.unlink(missing_ok=True)
         raise HTTPException(400, str(exc)) from exc
+
+    # Remove other uploaded recordings now that this file is the active source.
+    for existing in UPLOAD_DIR.iterdir():
+        if (existing.is_file() and existing.name != safe_name
+                and existing.suffix.lower() in ALLOWED_EXTENSIONS):
+            try:
+                existing.unlink()
+            except OSError:
+                pass
+
     return {"success": True, "source": safe_name, "message": "Video loaded; YOLO tracking will run on the stream."}
 
 
@@ -1466,15 +1570,17 @@ def control_start():
     return {"success": True, "message": "Processing started", "running": True}
 
 
-def frame_generator():
-    while True:
+def frame_generator(stop_event: threading.Event | None = None):
+    """Yield MJPEG frames until stopped. stop_event allows clean test/shutdown exit."""
+    stop = stop_event or threading.Event()
+    while not stop.is_set():
         frame = make_frame()
         if frame is None:
-            time.sleep(0.2)
+            stop.wait(0.2)
             continue
         yield b"--frame\r\nContent-Type: image/jpeg\r\nCache-Control: no-cache\r\n\r\n" + frame + b"\r\n"
         # A small yield prevents the browser stream from busy-spinning.
-        time.sleep(0.01)
+        stop.wait(0.01)
 
 
 @app.get("/api/video-feed")

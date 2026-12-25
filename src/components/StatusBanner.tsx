@@ -14,10 +14,10 @@ export function StatusBanner() {
     <div
       role="status"
       className={cn(
-        'fade-up flex items-center gap-3 rounded-xl border px-4 py-3 text-base font-bold shadow-soft transition-all duration-300',
-        banner.tone === 'success' && 'border-primary/40 bg-accent text-accent-foreground',
-        banner.tone === 'danger' && 'border-destructive/40 bg-destructive/10 text-destructive',
-        banner.tone === 'info' && 'border-info/30 bg-info/10 text-info'
+        'fade-up flex items-center gap-3 rounded-xl border px-4 py-3 text-base font-bold shadow-soft transition-colors duration-300',
+        banner.tone === 'success' && 'border-primary/20 fill-primary-surface text-success',
+        banner.tone === 'danger' && 'border-danger/30 fill-danger-surface text-danger',
+        banner.tone === 'info' && 'border-secondary/20 fill-secondary-surface text-secondary'
       )}
     >
       <Icon className="size-5 shrink-0" />

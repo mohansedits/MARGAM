@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { cn } from '../../lib/utils';
 
 export function Card({
@@ -14,7 +14,7 @@ export function Card({
     <div
       id={id}
       className={cn(
-        'rounded-2xl border border-border bg-card shadow-soft transition-all duration-200',
+        'rounded-xl border border-border bg-card shadow-soft transition-smooth min-w-0',
         className
       )}
     >
@@ -35,52 +35,73 @@ export function CardHeader({
   sub?: string;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
-      <div className="flex items-start gap-3">
+    <div className="flex flex-col gap-3 border-b border-border px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-5">
+      <div className="flex min-w-0 items-start gap-3">
         {icon && (
-          <div className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
+          <div className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-primary-surface text-primary">
             {icon}
           </div>
         )}
-        <div>
-          <h3 className="text-base font-bold tracking-tight text-foreground">{title}</h3>
-          {sub && <p className="text-sm text-muted-foreground">{sub}</p>}
+        <div className="min-w-0">
+          <h3 className="text-base font-bold tracking-tight text-foreground break-words">{title}</h3>
+          {sub && <p className="text-sm text-fg-muted break-words">{sub}</p>}
         </div>
       </div>
-      {right}
+      {right && <div className="flex shrink-0 flex-wrap items-center gap-2">{right}</div>}
     </div>
   );
 }
 
-export type BadgeTone = 'green' | 'red' | 'orange' | 'blue' | 'gray' | 'navy';
+export type BadgeTone =
+  | 'primary'
+  | 'secondary'
+  | 'success'
+  | 'warning'
+  | 'danger'
+  | 'muted'
+  | 'outline'
+  | 'green'
+  | 'blue'
+  | 'gray'
+  | 'orange'
+  | 'red';
 
 const badgeToneStyles: Record<BadgeTone, string> = {
-  green: 'bg-accent text-accent-foreground border-primary/30',
-  red: 'bg-destructive/10 text-destructive border-destructive/30',
-  orange: 'bg-warning/15 text-warning-foreground border-warning/40',
-  blue: 'bg-info/10 text-info border-info/30',
-  gray: 'bg-muted text-muted-foreground border-border',
-  navy: 'bg-secondary text-secondary-foreground border-secondary',
+  primary: 'bg-primary text-primary-foreground border-transparent',
+  secondary: 'bg-secondary text-secondary-foreground border-transparent',
+  success: 'bg-success text-success-foreground border-transparent',
+  green: 'bg-success text-success-foreground border-transparent',
+  warning: 'bg-warning text-warning-foreground border-transparent',
+  danger: 'bg-danger text-danger-foreground border-transparent',
+  muted: 'bg-muted text-muted-foreground border-transparent',
+  outline: 'border-border bg-transparent text-fg-muted',
+  blue: 'bg-secondary-surface text-secondary border-secondary',
+  gray: 'bg-muted text-muted-foreground border-transparent',
+  orange: 'bg-warning-surface text-warning border-warning/30',
+  red: 'bg-danger-surface text-danger border-danger/30',
 };
 
 export function Badge({
-  tone = 'gray',
+  tone = 'muted',
   children,
   dot,
+  className,
 }: {
   tone?: BadgeTone;
   children: React.ReactNode;
   dot?: boolean;
+  className?: string;
 }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide',
-        badgeToneStyles[tone]
+        'inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
+        badgeToneStyles[tone],
+        className
       )}
     >
-      {dot && <span className="size-1.5 rounded-full bg-current" />}
-      {children}
+      {dot && <span className="size-1.5 shrink-0 rounded-full bg-current" />}
+      <span className="min-w-0 truncate">{children}</span>
     </span>
   );
 }
@@ -95,10 +116,14 @@ export function SectionHeader({
   desc?: string;
 }) {
   return (
-    <div className="mb-6 max-w-2xl">
-      <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">{eyebrow}</p>
-      <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">{title}</h2>
-      {desc && <p className="mt-2 text-base text-muted-foreground">{desc}</p>}
+    <div className="mb-6 max-w-2xl min-w-0">
+      <p className="mb-1 text-xs font-bold uppercase tracking-[0.2em] text-primary">
+        {eyebrow}
+      </p>
+      <h2 className="mt-0 text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl break-words">
+        {title}
+      </h2>
+      {desc && <p className="mt-2 text-base text-fg-muted break-words">{desc}</p>}
     </div>
   );
 }
@@ -115,13 +140,13 @@ export function MetricCard({
   icon?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-background/60 p-3">
-      <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {icon}
-        {label}
+    <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-soft">
+      <div className="flex min-w-0 items-center gap-2 text-xs font-bold uppercase tracking-wide text-fg-muted">
+        {icon && <span className="shrink-0">{icon}</span>}
+        <span className="min-w-0 truncate">{label}</span>
       </div>
-      <div className="mt-1 text-lg font-bold text-foreground">
-        {tone ? <Badge tone={tone}>{value}</Badge> : value}
+      <div className="mt-2 min-w-0 text-lg font-bold text-foreground tabular-nums">
+        {tone ? <Badge tone={tone}>{value}</Badge> : <span className="break-words">{value}</span>}
       </div>
     </div>
   );

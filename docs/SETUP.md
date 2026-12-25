@@ -1,4 +1,4 @@
-# MARGAM Setup Guide (Stage 2 Foundation)
+﻿# MARGAM Setup Guide (Stage 2 Foundation)
 
 ## Prerequisites
 - Node.js 20+ (npm)
@@ -13,7 +13,6 @@ From `.env.example`:
 ```env
 GEMINI_API_KEY="YOUR_GEMINI_KEY"
 APP_URL="http://localhost:3000"
-VITE_GOOGLE_MAPS_API_KEY="YOUR_GOOGLE_MAPS_KEY"
 VITE_YOLO_API_URL="http://localhost:8000"
 ```
 
@@ -29,7 +28,6 @@ The map uses **Leaflet + OpenStreetMap** by default (free, no API key required).
 To enable Google Maps with live traffic layer:
 1. Get a Google Maps JavaScript API key from Google Cloud Console
 2. Enable Billing on the project (required for Traffic layer)
-3. Add `VITE_GOOGLE_MAPS_API_KEY="your_key"` to environment
 
 **Traffic Data Sources** (for future live traffic integration):
 - TomTom Traffic API: 2,500 req/day free tier
@@ -69,15 +67,15 @@ If activation blocked:
 - Session detail: http://localhost:8000/api/sessions/{id}
 
 ## Quick verification
-1. Open http://localhost:8000/api/health → should return `{"ok":true,...}`
-2. Open http://localhost:3000 → app loads
-3. Go to "Traffic Intelligence & Vision" → upload a small MP4 → stream appears with boxes
-4. Go to "Traffic History" section → click Refresh → verify session appears after upload
-5. Go to "Traffic Analytics" section → verify empty state initially
-6. After upload, click Refresh in Analytics → verify session appears with metrics
+1. Open http://localhost:8000/api/health â†’ should return `{"ok":true,...}`
+2. Open http://localhost:3000 â†’ app loads
+3. Go to "Traffic Intelligence & Vision" â†’ upload a small MP4 â†’ stream appears with boxes
+4. Go to "Traffic History" section â†’ click Refresh â†’ verify session appears after upload
+5. Go to "Traffic Analytics" section â†’ verify empty state initially
+6. After upload, click Refresh in Analytics â†’ verify session appears with metrics
 7. Test filters: Source type, date range, session selection for comparison
-8. Go to "Live Map" section → select "OpenStreetMap" engine → map loads with OSM tiles
-9. Click "Traffic History" → expand session → "View on Map" opens OSM at session location
+8. Go to "Live Map" section â†’ select "OpenStreetMap" engine â†’ map loads with OSM tiles
+9. Click "Traffic History" â†’ expand session â†’ "View on Map" opens OSM at session location
 
 ## Troubleshooting
 - CORS: YOLO allows localhost:3000/5173 (already configured)
@@ -91,3 +89,4 @@ If activation blocked:
 - `yolov8n.pt` stays at root (referenced by backend)
 - `uploads/` holds uploaded videos
 - No secrets printed in logs
+

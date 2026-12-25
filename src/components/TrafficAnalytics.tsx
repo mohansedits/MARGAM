@@ -10,7 +10,6 @@ import {
   PolarGrid, PolarAngleAxis, PolarRadiusAxis
 } from 'recharts';
 import { Card, CardHeader, Badge, SectionHeader, MetricCard } from './ui/Card';
-import { TrafficIntelligence } from './TrafficIntelligence';
 
 const API_BASE = (import.meta.env.VITE_YOLO_API_URL || 'http://localhost:8000').replace(/\/$/, '');
 
@@ -58,11 +57,11 @@ const VEHICLE_CLASSES = ['car', 'motorcycle', 'bus', 'truck', 'bicycle'] as cons
 type VehicleClass = typeof VEHICLE_CLASSES[number];
 
 const classColors: Record<VehicleClass, string> = {
-  car: '#0ea5e9',         // sky-500
-  motorcycle: '#a855f7',  // purple-500
-  bus: '#f59e0b',         // amber-500
-  truck: '#ef4444',       // red-500
-  bicycle: '#22c55e',     // green-500
+  car: '#0D9488',         // primary teal
+  motorcycle: '#7C3AED',  // purple
+  bus: '#D97706',         // amber
+  truck: '#DC2626',       // red
+  bicycle: '#16A34A',     // green
 };
 
 const classIcons: Record<VehicleClass, React.ElementType> = {
@@ -124,7 +123,7 @@ function aggregateClassCounts(sessions: SessionDetail[], useUnique: boolean): Re
   const totals: Record<VehicleClass, number> = {
     car: 0, motorcycle: 0, bus: 0, truck: 0, bicycle: 0,
   };
-  sessions.forEach(session => {
+  sessions?.forEach(session => {
     session.counts?.forEach(c => {
       const key = c.class_name as VehicleClass;
       if (key in totals) {
@@ -144,7 +143,9 @@ async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit = {}
   } finally { clearTimeout(id); }
 }
 
-export function TrafficAnalytics() {
+export type AnalyticsSection = 'all' | 'traffic-analytics' | 'vehicle-distribution' | 'session-reports';
+
+export function TrafficAnalytics({ section = 'all' }: { section?: AnalyticsSection }) {
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [liveStatus, setLiveStatus] = useState<VisionStatus | null>(null);
   const [congestionData, setCongestionData] = useState<{ score: number; category: string; confidence: number; density: number; density_trend: string; data_quality: string; observations_used: number; stopped_vehicle_ratio: number; slow_vehicle_ratio: number; timestamp: string } | null>(null);
@@ -225,7 +226,7 @@ export function TrafficAnalytics() {
       fetchLiveStatus();
       fetchCongestionData();
       fetchBehaviorSignals();
-    }, 3000);
+    }, 10000);
     return () => clearInterval(interval);
   }, [fetchSessions, fetchLiveStatus, fetchCongestionData, fetchCongestionHistory, fetchBehaviorSignals]);
 
@@ -458,16 +459,33 @@ export function TrafficAnalytics() {
 
   const hasAnyFilters = dateRange.from || dateRange.to || sourceFilter !== 'all' || selectedSessions.size > 0;
 
+  const showOverview = section === 'all' || section === 'traffic-analytics';
+  const showDistribution = section === 'all' || section === 'vehicle-distribution';
+  const showComparison = section === 'all' || section === 'session-reports';
+  const showActivity = section === 'all' || section === 'traffic-analytics';
+  const showPerformance = section === 'all' || section === 'traffic-analytics';
+  const showCongestion = section === 'all' || section === 'traffic-analytics';
+  const showSessions = section === 'all' || section === 'session-reports';
+  const chartGridCols = section === 'all' || section === 'traffic-analytics' ? 'lg:grid-cols-2' : 'lg:grid-cols-1';
+
   return (
     <div className="space-y-6">
       {/* Header with controls */}
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
         <div>
-          <SectionHeader
-            eyebrow="Analytics Dashboard"
-            title="Traffic Intelligence Analytics"
-            desc="Real-time and historical vehicle detection analysis from recorded sessions."
-          />
+          {section === 'all' ? (
+            <SectionHeader
+              eyebrow="Analytics Dashboard"
+              title="Traffic Intelligence Analytics"
+              desc="Real-time and historical vehicle detection analysis from recorded sessions."
+            />
+          ) : (
+            <SectionHeader
+              eyebrow="Analytics Dashboard"
+              title={section === 'vehicle-distribution' ? 'Vehicle Distribution by Class' : section === 'session-reports' ? 'Session Reports & Comparison' : 'Traffic Activity & Trends'}
+              desc="Real-time and historical vehicle detection analysis from recorded sessions."
+            />
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
           <select
@@ -529,13 +547,14 @@ export function TrafficAnalytics() {
       </div>
 
       {error && (
-        <div className="flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-600 mb-4">
+        <div className="flex items-start gap-2 rounded-lg border border-danger/30 fill-danger-surface p-3 text-sm text-danger mb-4 shadow-soft">
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {/* Overview Metrics */}
+      {showOverview && (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard
           label="Current Vehicles (Frame)"
@@ -604,11 +623,12 @@ export function TrafficAnalytics() {
           </>
         )}
       </div>
+      )}
 
       {/* Charts */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className={`grid gap-6 ${chartGridCols}`}>
         {/* Vehicle Distribution Chart */}
-        <Card>
+        {showDistribution && (<Card>
           <CardHeader
             icon={<Car className="size-5" />}
             title="Vehicle Distribution by Class"
@@ -658,15 +678,16 @@ export function TrafficAnalytics() {
               </ResponsiveContainer>
             )}
             {Object.values(historicalClassTotals).every(v => v === 0) && !currentSession && (
-              <div className="flex h-full items-center justify-center text-muted-foreground">
+              <div className="flex h-full items-center justify-center text-fg-muted">
                 No vehicle data available for selected filters
               </div>
             )}
           </div>
         </Card>
+        )}
 
         {/* Session Comparison */}
-        <Card>
+        {showComparison && (<Card>
           <CardHeader
             icon={<Activity className="size-5" />}
             title="Session Comparison"
@@ -681,19 +702,20 @@ export function TrafficAnalytics() {
                   <YAxis type="category" dataKey="label" width={140} tick={{ fontSize: 12 }} />
                   <Tooltip formatter={(value: any) => [Number(value ?? 0), 'unique vehicles']} />
                   <Legend />
-                  <Bar dataKey="unique" fill="#0ea5e9" radius={[0, 4, 4, 0]} name="Unique Vehicles" />
+                  <Bar dataKey="unique" fill="#0D9488" radius={[0, 4, 4, 0]} name="Unique Vehicles" />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="flex h-full items-center justify-center text-muted-foreground">
+              <div className="flex h-full items-center justify-center text-fg-muted">
                 Select sessions from the table below to compare
               </div>
             )}
           </div>
         </Card>
+        )}
 
         {/* Traffic Activity Over Time (Session Level) */}
-        <Card className="lg:col-span-2">
+        {showActivity && (<Card className="lg:col-span-2">
           <CardHeader
             icon={<Clock className="size-5" />}
             title="Traffic Activity Over Time"
@@ -716,18 +738,18 @@ export function TrafficAnalytics() {
                   <Line
                     type="monotone"
                     dataKey="unique"
-                    stroke="#0ea5e9"
+                    stroke="#0D9488"
                     strokeWidth={2}
-                    dot={{ fill: '#0ea5e9', strokeWidth: 2 }}
+                    dot={{ fill: '#0D9488', strokeWidth: 2 }}
                     name="Unique Vehicles"
                     activeDot={{ r: 6 }}
                   />
                   <Line
                     type="monotone"
                     dataKey="frames"
-                    stroke="#a855f7"
+                    stroke="#7C3AED"
                     strokeWidth={2}
-                    dot={{ fill: '#a855f7', strokeWidth: 2 }}
+                    dot={{ fill: '#7C3AED', strokeWidth: 2 }}
                     name="Frames Processed"
                     activeDot={{ r: 6 }}
                     yAxisId="right"
@@ -735,15 +757,16 @@ export function TrafficAnalytics() {
                 </LineChart>
               </ResponsiveContainer>
             ) : (
-              <div className="flex h-full items-center justify-center text-muted-foreground">
+              <div className="flex h-full items-center justify-center text-fg-muted">
                 No historical sessions available
               </div>
             )}
           </div>
         </Card>
+        )}
 
         {/* Processing Performance */}
-        <Card className="lg:col-span-2">
+        {showPerformance && (<Card className="lg:col-span-2">
           <CardHeader
             icon={<Activity className="size-5" />}
             title="Processing Performance"
@@ -768,9 +791,9 @@ export function TrafficAnalytics() {
                     yAxisId="left"
                     type="monotone"
                     dataKey="fps"
-                    stroke="#0ea5e9"
+                    stroke="#0D9488"
                     strokeWidth={2}
-                    dot={{ fill: '#0ea5e9', strokeWidth: 2 }}
+                    dot={{ fill: '#0D9488', strokeWidth: 2 }}
                     name="Avg FPS"
                     activeDot={{ r: 6 }}
                   />
@@ -778,24 +801,25 @@ export function TrafficAnalytics() {
                     yAxisId="right"
                     type="monotone"
                     dataKey="latency"
-                    stroke="#f59e0b"
+                    stroke="#D97706"
                     strokeWidth={2}
-                    dot={{ fill: '#f59e0b', strokeWidth: 2 }}
+                    dot={{ fill: '#D97706', strokeWidth: 2 }}
                     name="Avg Latency (ms)"
                     activeDot={{ r: 6 }}
                   />
                 </LineChart>
               </ResponsiveContainer>
             ) : (
-              <div className="flex h-full items-center justify-center text-muted-foreground">
+              <div className="flex h-full items-center justify-center text-fg-muted">
                 No performance metrics available (requires completed sessions with metrics)
               </div>
             )}
           </div>
         </Card>
+        )}
 
         {/* Congestion Trend */}
-        <Card className="lg:col-span-2">
+        {showCongestion && (<Card className="lg:col-span-2">
           <CardHeader
             icon={<Activity className="size-5" />}
             title="Congestion Trend"
@@ -817,25 +841,26 @@ export function TrafficAnalytics() {
                   <Line
                     type="monotone"
                     dataKey="score"
-                    stroke="#0ea5e9"
+                    stroke="#0D9488"
                     strokeWidth={2}
-                    dot={{ fill: '#0ea5e9', strokeWidth: 2 }}
+                    dot={{ fill: '#0D9488', strokeWidth: 2 }}
                     name="Congestion Score"
                     activeDot={{ r: 6 }}
                   />
                 </LineChart>
               </ResponsiveContainer>
             ) : (
-              <div className="flex h-full items-center justify-center text-muted-foreground">
+              <div className="flex h-full items-center justify-center text-fg-muted">
                 No congestion history available
               </div>
             )}
           </div>
         </Card>
+        )}
       </div>
 
       {/* Sessions Table */}
-      <Card>
+      {showSessions && (<Card>
         <CardHeader
           icon={<Activity className="size-5" />}
           title="Recent Sessions"
@@ -868,15 +893,15 @@ export function TrafficAnalytics() {
         />
         <div className="p-4 sm:p-5">
           {loading && sessions.length === 0 ? (
-            <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 px-6 text-center text-slate-300">
+            <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 px-6 text-center text-fg-muted">
               <Loader2 className="size-10 animate-spin text-primary" />
-              <p className="font-semibold">Loading sessions...</p>
+              <p className="font-semibold text-foreground">Loading sessions...</p>
             </div>
           ) : filteredSessions.length === 0 ? (
-            <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 px-6 text-center text-slate-300">
-              <Activity className="size-10 opacity-70" />
-              <p className="font-semibold">No sessions found</p>
-              <p className="max-w-md text-sm text-slate-400">
+            <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 px-6 text-center text-fg-muted">
+              <Activity className="size-10 opacity-60" />
+              <p className="font-semibold text-foreground">No sessions found</p>
+              <p className="max-w-md text-sm text-fg-subtle">
                 {hasAnyFilters ? 'Try adjusting your filters.' : 'Upload a traffic video or start a camera stream. Completed sessions will appear here.'}
               </p>
             </div>
@@ -900,7 +925,7 @@ export function TrafficAnalytics() {
                   {filteredSessions.map((session) => (
                     <tr
                       key={session.id}
-                      className={`border-b border-border/50 transition-colors hover:bg-muted/30 ${selectedSessions.has(session.id) ? 'bg-primary/5' : ''}`}
+                      className={`border-b border-border/50 transition-colors hover:bg-muted/30 ${selectedSessions.has(session.id) ? 'fill-primary-surface' : ''}`}
                       onClick={() => handleSessionToggle(session.id)}
                       style={{ cursor: 'pointer' }}
                     >
@@ -935,7 +960,7 @@ export function TrafficAnalytics() {
                       <td className="py-3 pr-4">
                         <button
                           onClick={e => { e.stopPropagation(); handleExpand(session.id); }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-medium hover:bg-muted transition-colors"
+                          className="inline-flex items-center gap-1 rounded-lg border border-border fill-card px-2.5 py-1.5 text-xs font-medium hover:bg-muted transition-colors shadow-soft"
                           aria-label={`View details for session ${session.id}`}
                         >
                           <ChevronDown className="size-3.5" />
@@ -987,7 +1012,7 @@ export function TrafficAnalytics() {
                 })}
               </div>
               {expandedSession.metrics && (
-                <div className="rounded-lg border border-border p-3 bg-muted/20">
+                <div className="rounded-lg border border-border p-3 fill-muted shadow-soft">
                   <h5 className="text-sm font-semibold mb-2">Session Metrics</h5>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
                     <div className="text-center">
@@ -1011,7 +1036,7 @@ export function TrafficAnalytics() {
               )}
 
               {(expandedSession.lat !== null && expandedSession.lng !== null) && (
-                <div className="rounded-lg border border-border p-3 bg-muted/20">
+                <div className="rounded-lg border border-border p-3 fill-muted shadow-soft">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <MapPin className="size-4 text-primary" />
@@ -1021,7 +1046,7 @@ export function TrafficAnalytics() {
                       href={`https://www.openstreetmap.org/?mlat=${expandedSession.lat}&mlon=${expandedSession.lng}#map=15/${expandedSession.lat}/${expandedSession.lng}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-sm font-medium hover:bg-muted transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border fill-card px-3 py-1.5 text-sm font-medium hover:bg-muted transition-colors shadow-soft"
                     >
                       <ExternalLink className="size-3.5" />
                       View on Map
@@ -1048,12 +1073,12 @@ export function TrafficAnalytics() {
 
               {/* Behavior Signals */}
               {behaviorSignals.length > 0 && (
-                <div className="rounded-lg border border-border p-3 bg-muted/20">
+                <div className="rounded-lg border border-border p-3 fill-muted shadow-soft">
                   <h5 className="text-sm font-semibold mb-2">Behavior Signals</h5>
                   <div className="space-y-2">
                     {behaviorSignals.map((signal, idx) => (
-                      <div key={idx} className="flex items-start gap-2 p-2 rounded-lg border border-border/50 bg-muted/30">
-                        <AlertTriangle className="size-4 text-orange-500 shrink-0 mt-0.5" />
+                      <div key={idx} className="flex items-start gap-2 p-2 rounded-lg border border-border/50 fill-muted shadow-soft">
+                        <AlertTriangle className="size-4 text-warning shrink-0 mt-0.5" />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 text-xs">
                             <span className="font-medium capitalize">{signal.signal.replace(/_/g, ' ')}</span>
@@ -1078,9 +1103,9 @@ export function TrafficAnalytics() {
           )}
         </div>
       </Card>
+      )}
 
-      {/* Traffic Intelligence Section */}
-      <TrafficIntelligence />
+      {/* Traffic Intelligence panel is available on its own workspace tab */}
     </div>
   );
 }

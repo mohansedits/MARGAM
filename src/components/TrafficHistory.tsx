@@ -187,22 +187,22 @@ export function TrafficHistory() {
 
       <div className="p-4 sm:p-5 space-y-4">
         {error && (
-          <div className="flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-600">
+          <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
         {loading && sessions.length === 0 ? (
-          <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 px-6 text-center text-slate-300">
+          <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 px-6 text-center text-fg-muted">
             <Loader2 className="size-10 animate-spin text-primary" />
-            <p className="font-semibold">Loading session history...</p>
+            <p className="font-semibold text-foreground">Loading session history...</p>
           </div>
         ) : sessions.length === 0 ? (
-          <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 px-6 text-center text-slate-300">
-            <Video className="size-10 opacity-70" />
-            <p className="font-semibold">No sessions recorded yet</p>
-            <p className="max-w-md text-sm text-slate-400">
+          <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 px-6 text-center text-fg-muted">
+            <Video className="size-10 opacity-60" />
+            <p className="font-semibold text-foreground">No sessions recorded yet</p>
+            <p className="max-w-md text-sm text-fg-subtle">
               Upload a traffic video or start a camera stream in the Traffic Intelligence section.
               Completed sessions will appear here automatically.
             </p>
@@ -216,9 +216,19 @@ export function TrafficHistory() {
                   expandedId === session.id ? 'ring-2 ring-primary/20' : 'hover:border-primary/30'
                 }`}
               >
-                <button
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={expandedId === session.id}
+                  aria-label={`Toggle session ${session.source_name} details`}
                   onClick={() => handleExpand(session.id)}
-                  className="w-full p-4 text-left flex items-center justify-between gap-4"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleExpand(session.id);
+                    }
+                  }}
+                  className="w-full p-4 text-left flex items-center justify-between gap-4 outline-none focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:ring-offset-2 rounded-lg cursor-pointer"
                 >
                   <div className="flex items-center gap-4 min-w-0 flex-1">
                     <div className="flex-shrink-0 w-12 h-12 rounded-lg bg-muted/50 flex items-center justify-center">
@@ -274,7 +284,7 @@ export function TrafficHistory() {
                       )}
                     </button>
                   </div>
-                </button>
+                </div>
 
                 {expandedId === session.id && detail && (
                   <div className="border-t border-border p-4 bg-muted/30 animate-in slide-in-from-top-2 duration-200">
@@ -338,7 +348,7 @@ export function TrafficHistory() {
                             href={`https://www.openstreetmap.org/?mlat=${detail.lat}&mlon=${detail.lng}#map=15/${detail.lat}/${detail.lng}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-sm font-medium hover:bg-muted transition-colors"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-border fill-card px-3 py-1.5 text-sm font-medium hover:bg-muted transition-colors shadow-soft"
                           >
                             <ExternalLink className="size-3.5" />
                             View on Map

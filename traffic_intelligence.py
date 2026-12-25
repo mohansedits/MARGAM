@@ -788,46 +788,6 @@ def reset_incident_detector() -> None:
 
 
 
-class IncidentDetector:
-    """Simple traffic intelligence detector for testing."""
-    def __init__(self):
-        self._active_incidents = {}
-        self._incident_id_counter = 0
-
-    def detect(self, status, backend_status):
-        return []
-
-    def get_active_incidents(self):
-        return [inc for inc in self._active_incidents.values() if not inc.get('acknowledged', False)]
-
-    def acknowledge(self, incident_id):
-        for inc in self._active_incidents.values():
-            if inc['id'] == incident_id:
-                inc['acknowledged'] = True
-                return True
-        return False
-
-    def reset(self):
-        self._active_incidents.clear()
-        self._incident_id_counter = 0
-
-def get_incident_detector() -> IncidentDetector:
-    """Get or create the global incident detector instance."""
-    global _incident_detector
-    with _incident_detector_lock:
-        if _incident_detector is None:
-            _incident_detector = IncidentDetector()
-        return _incident_detector
-
-
-def reset_incident_detector() -> None:
-    """Reset the global incident detector (for testing)."""
-    global _incident_detector
-    with _incident_detector_lock:
-        if _incident_detector:
-            _incident_detector.reset()
-            _incident_detector = None
-
 
 _incident_detector_lock = threading.Lock()
 _incident_detector = None

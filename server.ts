@@ -1,4 +1,4 @@
-import express from 'express';
+﻿import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
@@ -60,7 +60,7 @@ ${driverQuestion ? `- Driver's specific radio question: "${driverQuestion}"` : '
 
 Provide a JSON object with:
 1. "primaryDirective": One concise, urgent, tactical command for the driver (maximum 15 words, e.g. "Maintain center lane at 65 km/h; upcoming intersection S-2 is holding green.")
-2. "speedAdvisory": Recommended transit speed advice (e.g. "Optimal speed 65 km/h — clear corridor ahead" or "Reduce to 40 km/h for detour curve")
+2. "speedAdvisory": Recommended transit speed advice (e.g. "Optimal speed 65 km/h â€” clear corridor ahead" or "Reduce to 40 km/h for detour curve")
 3. "lanePositioning": Best lane choice (e.g. "Hold center-left lane to bypass bus lane merge")
 4. "hazardAlert": Immediate road hazard, merge warning, or pedestrian zone
 5. "patientStabilityNote": Clinical transit advice for driver (smooth linear braking, G-force avoidance)
@@ -107,7 +107,7 @@ Respond ONLY with valid JSON.`;
       speedAdvisory: blocked
         ? 'Decelerate to 45 km/h through detour transition curve.'
         : corridorActive
-        ? `Optimal emergency cruise at ${speedKmh} km/h — green wave active.`
+        ? `Optimal emergency cruise at ${speedKmh} km/h â€” green wave active.`
         : 'Hold 50 km/h due to cross-traffic awareness.',
       lanePositioning: 'Maintain center lane to ensure visibility for merging civilian traffic.',
       hazardAlert: blocked
@@ -160,41 +160,6 @@ Respond ONLY with valid JSON.`;
   }
 });
 
-// Polyline decoder for Google Routes API
-function decodeGooglePolyline(encoded: string): [number, number][] {
-  const points: [number, number][] = [];
-  let index = 0;
-  const len = encoded.length;
-  let lat = 0;
-  let lng = 0;
-
-  while (index < len) {
-    let b: number;
-    let shift = 0;
-    let result = 0;
-    do {
-      b = encoded.charCodeAt(index++) - 63;
-      result |= (b & 0x1f) << shift;
-      shift += 5;
-    } while (b >= 0x20);
-    const dlat = (result & 1) !== 0 ? ~(result >> 1) : result >> 1;
-    lat += dlat;
-
-    shift = 0;
-    result = 0;
-    do {
-      b = encoded.charCodeAt(index++) - 63;
-      result |= (b & 0x1f) << shift;
-      shift += 5;
-    } while (b >= 0x20);
-    const dlng = (result & 1) !== 0 ? ~(result >> 1) : result >> 1;
-    lng += dlng;
-
-    points.push([Number((lat / 1e5).toFixed(5)), Number((lng / 1e5).toFixed(5))]);
-  }
-  return points;
-}
-
 function getDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371000;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
@@ -210,7 +175,6 @@ function getDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: numbe
 }
 
 // POST /api/compute-route - Route computation with OSRM fallback (no API key required)
-// Google Routes API is used when a key is configured; OSRM is the free fallback.
 app.post('/api/compute-route', async (req, res) => {
   try {
     const { startLat, startLng, endLat, endLng, avoidPoint } = req.body;
@@ -219,125 +183,9 @@ app.post('/api/compute-route', async (req, res) => {
       return res.status(400).json({ success: false, error: 'Missing coordinates' });
     }
 
-    const mapsKey =
-      process.env.VITE_USER_GOOGLE_MAPS_KEY ||
-      process.env.VITE_GOOGLE_MAPS_API_KEY ||
-      '';
+    // External map-routing API removed; OSRM road geometry is used below.
 
-    // Try Google Routes API when a key is configured
-    if (mapsKey) {
-      try {
-        const requestBody: any = {
-          origin: { location: { latLng: { latitude: Number(startLat), longitude: Number(startLng) } } },
-          destination: { location: { latLng: { latitude: Number(endLat), longitude: Number(endLng) } } },
-          travelMode: 'DRIVE',
-          routingPreference: 'TRAFFIC_AWARE',
-          computeAlternativeRoutes: true,
-          languageCode: 'en-US',
-        };
-
-        if (avoidPoint && avoidPoint.lat && avoidPoint.lng) {
-          const dLat = Number(endLat) - Number(startLat);
-          const dLng = Number(endLng) - Number(startLng);
-          const detourLat = (Number(startLat) + Number(endLat)) / 2 - dLng * 0.35;
-          const detourLng = (Number(startLng) + Number(endLng)) / 2 + dLat * 0.35;
-
-          requestBody.intermediates = [
-            {
-              location: {
-                latLng: {
-                  latitude: Number(detourLat.toFixed(5)),
-                  longitude: Number(detourLng.toFixed(5)),
-                },
-              },
-            },
-          ];
-        }
-
-        const gmpRes = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Goog-Api-Key': mapsKey,
-            'X-Goog-FieldMask':
-              'routes.description,routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.legs.steps.navigationInstruction,routes.legs.steps.distanceMeters,routes.legs.steps.staticDuration',
-          },
-          body: JSON.stringify(requestBody),
-          signal: AbortSignal.timeout(8000),
-        });
-
-        if (gmpRes.ok) {
-          const data = await gmpRes.json();
-          if (data.routes && data.routes.length > 0) {
-            let chosenRoute = data.routes[0];
-
-            if (avoidPoint && data.routes.length > 1) {
-              let maxMinDist = -1;
-              for (const r of data.routes) {
-                if (!r.polyline?.encodedPolyline) continue;
-                const pts = decodeGooglePolyline(r.polyline.encodedPolyline);
-                let minDistToAvoid = Infinity;
-                for (const pt of pts) {
-                  const d = getDistanceMeters(pt[0], pt[1], avoidPoint.lat, avoidPoint.lng);
-                  if (d < minDistToAvoid) minDistToAvoid = d;
-                }
-                if (minDistToAvoid > maxMinDist) {
-                  maxMinDist = minDistToAvoid;
-                  chosenRoute = r;
-                }
-              }
-            }
-
-            const encoded = chosenRoute.polyline?.encodedPolyline;
-            if (encoded) {
-              const coords = decodeGooglePolyline(encoded);
-              const distKm = Math.round(((chosenRoute.distanceMeters || 0) / 1000) * 10) / 10;
-              const durationSeconds = parseInt(chosenRoute.duration?.replace('s', '') || '300', 10);
-              const durationMin = Math.max(1, Math.round(durationSeconds / 60));
-
-              const steps: Array<{
-                instruction: string;
-                distanceMeters: number;
-                durationSeconds: number;
-                name: string;
-              }> = [];
-
-              if (chosenRoute.legs && chosenRoute.legs[0]?.steps) {
-                chosenRoute.legs[0].steps.forEach((s: any) => {
-                  const text =
-                    s.navigationInstruction?.instructions?.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() ||
-                    'Continue along arterial';
-                  const sSec = parseInt(s.staticDuration?.replace('s', '') || '30', 10);
-                  steps.push({
-                    instruction: text,
-                    distanceMeters: s.distanceMeters || 0,
-                    durationSeconds: sSec,
-                    name: text.split('\n')[0].slice(0, 32),
-                  });
-                });
-              }
-
-              return res.json({
-                success: true,
-                source: 'google',
-                coordinates: coords,
-                distanceKm: distKm,
-                durationMin,
-                steps,
-                description: chosenRoute.description || 'Google Traffic-Aware Route',
-                label: 'google_traffic_aware',
-              });
-            }
-          }
-        }
-      } catch (gErr) {
-        console.warn('Google Routes API failed, falling back to OSRM:', gErr);
-      }
-    } else {
-      console.info('No Google Maps API key configured; using OSRM fallback for route computation');
-    }
-
-    // OSRM fallback (free, no API key required)
+    // OSRM route (free, no API key required)
     try {
       const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${Number(startLng)},${Number(startLat)};${Number(endLng)},${Number(endLat)}?overview=full&geometries=geojson&steps=true`;
 
@@ -397,7 +245,7 @@ app.post('/api/compute-route', async (req, res) => {
 
     return res.status(503).json({
       success: false,
-      error: 'Routing unavailable. No Google API key configured and OSRM fallback failed.',
+      error: 'Routing unavailable. OSRM route service could not be reached and no fallback route was produced.',
     });
   } catch (err: any) {
     console.error('Error in /api/compute-route:', err);
@@ -430,3 +278,4 @@ async function startServer() {
 }
 
 startServer();
+

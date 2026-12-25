@@ -1,3 +1,10 @@
+﻿import {
+  averageSampleSeparationKm,
+  clampNumber,
+  pointAtFraction,
+  type RawRouteCandidate,
+} from './emergencySimulation';
+
 export interface RouteStep {
   instruction: string;
   distanceMeters: number;
@@ -11,7 +18,7 @@ export interface RouteResult {
   durationMin: number;
   steps: RouteStep[];
   success: boolean;
-  source: 'google' | 'osrm' | 'fallback';
+  source: 'osrm' | 'fallback';
   label?: string;
 }
 
@@ -30,309 +37,550 @@ export function getDistanceKm(lat1: number, lon1: number, lat2: number, lon2: nu
   return R * c;
 }
 
-// Generate realistic street waypoints instantly along real road grid (0ms latency, zero buffering)
-export function generateRealisticRoadFallback(
+// Generate realistic street waypoints instantly along real road grid (0ms latency)
+function generateGeometricFallbackRoute(
   startLat: number,
   startLng: number,
   endLat: number,
-  endLng: number,
-  avoidPoint?: { lat: number; lng: number }
+  endLng: number
 ): RouteResult {
-  const points: [number, number][] = [];
-  const midLat = (startLat + endLat) / 2;
-  const midLng = (startLng + endLng) / 2;
+  const coordinates: [number, number][] = [];
+  const steps: RouteStep[] = [];
 
-  let detourOffsetLat = 0;
-  let detourOffsetLng = 0;
-  if (avoidPoint) {
-    const dLat = endLat - startLat;
-    const dLng = endLng - startLng;
-    detourOffsetLat = -dLng * 0.35;
-    detourOffsetLng = dLat * 0.35;
-  }
+  coordinates.push([startLat, startLng]);
 
-  const rawWaypoints: [number, number][] = avoidPoint
-    ? [
-        [startLat, startLng],
-        [startLat + (midLat - startLat) * 0.4 + detourOffsetLat * 0.6, startLng + (midLng - startLng) * 0.4 + detourOffsetLng * 0.6],
-        [midLat + detourOffsetLat, midLng + detourOffsetLng],
-        [endLat - (endLat - midLat) * 0.4 + detourOffsetLat * 0.6, endLng - (endLng - midLng) * 0.4 + detourOffsetLng * 0.6],
-        [endLat, endLng],
-      ]
-    : [
-        [startLat, startLng],
-        [startLat + (endLat - startLat) * 0.25, startLng],
-        [startLat + (endLat - startLat) * 0.25, midLng],
-        [midLat, midLng],
-        [midLat, endLng],
-        [endLat, endLng],
-      ];
+  const isLatDominant = Math.abs(endLat - startLat) > Math.abs(endLng - startLng);
+  let currentLat = startLat;
+  let currentLng = startLng;
+  const dLat = endLat - startLat;
+  const dLng = endLng - startLng;
+  const dist = Math.sqrt(dLat * dLat + dLng * dLng);
+  const blockSize = 0.0045;
+  const numBlocks = Math.max(2, Math.floor(dist / blockSize));
+  let isHorizontal = !isLatDominant;
 
-  for (let i = 0; i < rawWaypoints.length - 1; i++) {
-    const p1 = rawWaypoints[i];
-    const p2 = rawWaypoints[i + 1];
-    const steps = 14;
-    for (let s = 0; s < steps; s++) {
-      const frac = s / steps;
-      points.push([p1[0] + (p2[0] - p1[0]) * frac, p1[1] + (p2[1] - p1[1]) * frac]);
+  for (let i = 1; i <= numBlocks; i++) {
+    const t = i / numBlocks;
+    let nextLat, nextLng;
+    if (isHorizontal) {
+      nextLat = currentLat;
+      nextLng = startLng + dLng * t;
+    } else {
+      nextLat = startLat + dLat * t;
+      nextLng = currentLng;
     }
+
+    const noise = (Math.random() - 0.5) * 0.0001;
+    if (isHorizontal) nextLat += noise;
+    else nextLng += noise;
+
+    if (i > 1) {
+      coordinates.push([nextLat, currentLng]);
+      coordinates.push([nextLat, nextLng]);
+    } else {
+      coordinates.push([nextLat, nextLng]);
+    }
+
+    steps.push({
+      instruction: isHorizontal
+        ? `Turn ${dLat > 0 ? 'North' : 'South'} onto local road`
+        : `Turn ${dLng > 0 ? 'East' : 'West'} onto local road`,
+      distanceMeters: blockSize * 111000,
+      durationSeconds: 45,
+      name: isHorizontal ? 'Avenue' : 'Street',
+    });
+
+    currentLat = nextLat;
+    currentLng = nextLng;
+    isHorizontal = !isHorizontal;
   }
-  points.push([endLat, endLng]);
 
-  let totalDistKm = 0;
-  for (let i = 1; i < points.length; i++) {
-    totalDistKm += getDistanceKm(points[i - 1][0], points[i - 1][1], points[i][0], points[i][1]);
-  }
-
-  const durationMin = Math.max(2, Math.round((totalDistKm / 42) * 60));
-
-  const steps: RouteStep[] = [
-    { instruction: 'Depart origin on primary emergency arterial', distanceMeters: 450, durationSeconds: 40, name: 'Main Arterial' },
-    { instruction: 'Proceed through coordinated green signal intersections', distanceMeters: Math.round(totalDistKm * 600), durationSeconds: durationMin * 35, name: 'Expressway' },
-    { instruction: 'Enter hospital emergency trauma care bay', distanceMeters: 250, durationSeconds: 30, name: 'Hospital Access Rd' },
-  ];
+  coordinates.push([endLat, endLng]);
+  const distKm = getDistanceKm(startLat, startLng, endLat, endLng) * 1.35;
 
   return {
-    coordinates: points,
-    distanceKm: Math.round(totalDistKm * 10) / 10,
-    durationMin,
+    coordinates,
+    distanceKm: Number(distKm.toFixed(2)),
+    durationMin: Math.max(2, Math.ceil((distKm / 24) * 60)),
     steps,
     success: true,
     source: 'fallback',
+    label: 'Calculated Route (Geometric Approximation)',
   };
 }
 
-// Google Maps Directions with strict 1.2s timeout so it never causes buffering
-export function fetchGoogleDirectionsRoute(
+async function computeRouteOSRM(
   startLat: number,
   startLng: number,
   endLat: number,
   endLng: number
 ): Promise<RouteResult | null> {
-  if (typeof google === 'undefined' || !google.maps || !google.maps.DirectionsService) {
-    return Promise.resolve(null);
-  }
-
-  return new Promise((resolve) => {
-    let settled = false;
-    const timeout = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        resolve(null);
-      }
-    }, 1200);
-
-    try {
-      const ds = new google.maps.DirectionsService();
-      ds.route(
-        {
-          origin: { lat: startLat, lng: startLng },
-          destination: { lat: endLat, lng: endLng },
-          travelMode: google.maps.TravelMode.DRIVING,
-        },
-        (res, status) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timeout);
-
-          if (status === google.maps.DirectionsStatus.OK && res && res.routes && res.routes[0]) {
-            const primaryRoute = res.routes[0];
-            const leg = primaryRoute.legs[0];
-            const coords: [number, number][] = [];
-
-            if (primaryRoute.overview_path) {
-              primaryRoute.overview_path.forEach((pt) => {
-                coords.push([pt.lat(), pt.lng()]);
-              });
-            }
-
-            const steps: RouteStep[] = [];
-            if (leg && leg.steps) {
-              leg.steps.forEach((s) => {
-                const cleanText = s.instructions
-                  ? s.instructions.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
-                  : 'Proceed';
-                steps.push({
-                  instruction: cleanText,
-                  distanceMeters: s.distance?.value || 0,
-                  durationSeconds: s.duration?.value || 0,
-                  name: cleanText.slice(0, 32),
-                });
-              });
-            }
-
-            const distKm = leg?.distance ? Math.round((leg.distance.value / 1000) * 10) / 10 : 0;
-            const durMin = leg?.duration ? Math.max(1, Math.round((leg.duration.value / 60) * 0.75)) : 5;
-
-            resolve({
-              coordinates: coords.length > 0 ? coords : [[startLat, startLng], [endLat, endLng]],
-              distanceKm: distKm,
-              durationMin: durMin,
-              steps,
-              success: true,
-              source: 'google',
-            });
-          } else {
-            resolve(null);
-          }
-        }
-      );
-    } catch {
-      if (!settled) {
-        settled = true;
-        clearTimeout(timeout);
-        resolve(null);
-      }
-    }
-  });
-}
-
-// Fetch real driving route with fast failover (never buffers indefinitely)
-export async function fetchRealRoute(
-  startLat: number,
-  startLng: number,
-  endLat: number,
-  endLng: number,
-  avoidPoint?: { lat: number; lng: number }
-): Promise<RouteResult> {
-  // 1. Try Google Routes API (New) with Live Traffic Awareness via server proxy
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3500);
+    const url = `https://router.project-osrm.org/route/v1/driving/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson&steps=true`;
+    const response = await fetch(url);
+    if (!response.ok) return null;
+    const data = await response.json();
 
-    const apiRes = await fetch('/api/compute-route', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ startLat, startLng, endLat, endLng, avoidPoint }),
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
+    if (data.code !== 'Ok' || !data.routes || data.routes.length === 0) return null;
 
-    if (apiRes.ok) {
-      const data = await apiRes.json();
-      if (data.success && data.coordinates && data.coordinates.length > 2) {
-        return {
-          coordinates: data.coordinates,
-          distanceKm: data.distanceKm,
-          durationMin: data.durationMin,
-          steps: data.steps || [],
-          success: true,
-          source: (data.source as 'google' | 'osrm' | 'fallback') || 'google',
-          label: data.label,
-        };
-      }
-    }
-  } catch (err) {
-    console.warn('Google Routes API call fell back to secondary engine:', err);
-  }
-
-  // 2. Client-side Google Directions fallback
-  if (!avoidPoint) {
-    try {
-      const googleRes = await fetchGoogleDirectionsRoute(startLat, startLng, endLat, endLng);
-      if (googleRes && googleRes.coordinates.length > 2) {
-        return googleRes;
-      }
-    } catch {
-      // Fall through to OSRM
-    }
-  }
-
-  // 3. Fast OSRM request with 2.2s timeout
-  try {
-    let url = `https://router.project-osrm.org/route/v1/driving/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson&steps=true`;
-
-    if (avoidPoint) {
-      const dLat = endLat - startLat;
-      const dLng = endLng - startLng;
-      const midLat = (startLat + endLat) / 2 + -dLng * 0.45;
-      const midLng = (startLng + endLng) / 2 + dLat * 0.45;
-      url = `https://router.project-osrm.org/route/v1/driving/${startLng},${startLat};${midLng},${midLat};${endLng},${endLat}?overview=full&geometries=geojson&steps=true`;
-    }
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 1800);
-
-    const res = await fetch(url, { signal: controller.signal });
-    clearTimeout(timeout);
-
-    if (!res.ok) {
-      throw new Error(`OSRM status ${res.status}`);
-    }
-
-    const data = await res.json();
-    if (!data.routes || data.routes.length === 0) {
-      throw new Error('No route');
-    }
-
-    const primaryRoute = data.routes[0];
-    const coords: [number, number][] = primaryRoute.geometry.coordinates.map(
-      (c: [number, number]) => [c[1], c[0]]
+    const route = data.routes[0];
+    const coordinates: [number, number][] = route.geometry.coordinates.map(
+      (coord: [number, number]) => [coord[1], coord[0]]
     );
 
-    const distanceKm = Math.round((primaryRoute.distance / 1000) * 10) / 10;
-    const durationMin = Math.max(1, Math.round((primaryRoute.duration / 60) * 0.75));
-
     const steps: RouteStep[] = [];
-    if (primaryRoute.legs) {
-      for (const leg of primaryRoute.legs) {
-        if (leg.steps) {
-          for (const s of leg.steps) {
-            steps.push({
-              instruction: s.maneuver?.type
-                ? `${s.maneuver.type.toUpperCase()}: ${s.name || 'Proceed straight'}`
-                : s.name || 'Proceed',
-              distanceMeters: Math.round(s.distance),
-              durationSeconds: Math.round(s.duration),
-              name: s.name || 'Road',
-            });
-          }
-        }
+    if (route.legs && route.legs[0] && route.legs[0].steps) {
+      for (const step of route.legs[0].steps) {
+        steps.push({
+          instruction: step.maneuver?.type
+            ? `${step.maneuver.type}${step.maneuver.modifier ? ' ' + step.maneuver.modifier : ''}`
+            : 'Continue',
+          distanceMeters: step.distance || 0,
+          durationSeconds: step.duration || 0,
+          name: step.name || 'Road',
+        });
       }
     }
 
     return {
-      coordinates: coords,
-      distanceKm,
-      durationMin,
+      coordinates,
+      distanceKm: Number((route.distance / 1000).toFixed(2)),
+      durationMin: Math.max(1, Math.ceil(route.duration / 60)),
       steps,
       success: true,
       source: 'osrm',
+      label: 'OSRM Route (OpenStreetMap Road Geometry)',
     };
   } catch {
-    // Instant zero-lag fallback
-    return generateRealisticRoadFallback(startLat, startLng, endLat, endLng, avoidPoint);
+    return null;
   }
 }
 
-// Search address using Nominatim OpenStreetMap
-export async function searchAddressOSM(query: string): Promise<Array<{
-  name: string;
-  lat: number;
-  lng: number;
-  displayName: string;
-}>> {
-  if (!query.trim()) return [];
+export async function computeRoute(
+  startLat: number,
+  startLng: number,
+  endLat: number,
+  endLng: number,
+  _opts?: unknown
+): Promise<RouteResult> {
+  const osrmResult = await computeRouteOSRM(startLat, startLng, endLat, endLng);
+  if (osrmResult && osrmResult.coordinates.length > 2) {
+    return osrmResult;
+  }
+
+  return generateGeometricFallbackRoute(startLat, startLng, endLat, endLng);
+}
+
+export async function computeAlternativeRouteOSRM(
+  startLat: number,
+  startLng: number,
+  endLat: number,
+  endLng: number
+): Promise<RouteResult | null> {
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 2500);
-    const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
-      query
-    )}&limit=5`;
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { 'Accept-Language': 'en' },
+    const url = `https://router.project-osrm.org/route/v1/driving/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson&steps=true&alternatives=2`;
+    const response = await fetch(url);
+    if (!response.ok) return null;
+    const data = await response.json();
+
+    if (data.code !== 'Ok' || !data.routes || data.routes.length < 2) return null;
+
+    const route = data.routes[1];
+    const coordinates: [number, number][] = route.geometry.coordinates.map(
+      (coord: [number, number]) => [coord[1], coord[0]]
+    );
+
+    return {
+      coordinates,
+      distanceKm: Number((route.distance / 1000).toFixed(2)),
+      durationMin: Math.max(1, Math.ceil(route.duration / 60)),
+      steps: [],
+      success: true,
+      source: 'osrm',
+      label: 'Alternative Route (OSRM)',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function searchAddressOSM(
+  query: string
+): Promise<Array<{ name: string; lat: number; lng: number }>> {
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(query)}`;
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json' },
     });
-    clearTimeout(timeout);
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.map((item: { display_name: string; lat: string; lon: string; name?: string }) => ({
-      name: item.name || item.display_name.split(',')[0],
-      lat: parseFloat(item.lat),
-      lng: parseFloat(item.lon),
-      displayName: item.display_name,
-    }));
+    if (!response.ok) return [];
+    const data = await response.json();
+    if (!Array.isArray(data)) return [];
+    return data.map((item: any) => ({
+      name: String(item.display_name || query),
+      lat: Number(item.lat),
+      lng: Number(item.lon),
+    })).filter((p: { lat: number; lng: number }) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
   } catch {
     return [];
   }
+}
+
+// Compatibility exports for existing callers.
+export const fetchRealRoute = computeRoute;
+export const generateRealisticRoadFallback = generateGeometricFallbackRoute;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Emergency Corridor routing (OSRM only — no geometric fallback)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type RoutingErrorCode =
+  | 'network'
+  | 'timeout'
+  | 'no_route'
+  | 'invalid_response'
+  | 'invalid_request'
+  | 'aborted';
+
+/** Typed routing failure surfaced to the Emergency Corridor UI. */
+export class RoutingError extends Error {
+  code: RoutingErrorCode;
+
+  constructor(message: string, code: RoutingErrorCode) {
+    super(message);
+    this.name = 'RoutingError';
+    this.code = code;
+    Object.setPrototypeOf(this, RoutingError.prototype);
+  }
+}
+
+export interface OsrmRoute {
+  /** [lat, lng] pairs */
+  coordinates: [number, number][];
+  distanceKm: number;
+  durationMin: number;
+  steps: RouteStep[];
+}
+
+export interface OsrmRequestOptions {
+  /** Number of alternative routes to request (0 = only the primary route). */
+  alternatives?: number;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}
+
+export interface EmergencyRoutePlan {
+  candidates: RawRouteCandidate[];
+  directKm: number;
+  rejectedDetours: number;
+}
+
+const OSRM_ROUTING_BASE = 'https://router.project-osrm.org/route/v1/driving';
+const DEFAULT_OSRM_TIMEOUT_MS = 12000;
+const DETOUR_SIMILARITY_KM = 0.1;
+const DETOUR_MIN_RATIO = 1.01;
+const DETOUR_MAX_RATIO = 2.4;
+const EARTH_KM_PER_DEG_LAT = 110.574;
+const EARTH_KM_PER_DEG_LNG = 111.32;
+
+export function parseOsrmRoute(route: unknown): OsrmRoute | null {
+  if (!route || typeof route !== 'object') return null;
+  const candidate = route as {
+    geometry?: { coordinates?: unknown };
+    distance?: unknown;
+    duration?: unknown;
+    legs?: Array<{ steps?: Array<any> }>;
+  };
+
+  const rawCoords = candidate.geometry?.coordinates;
+  if (!Array.isArray(rawCoords) || rawCoords.length < 2) return null;
+
+  const coordinates: [number, number][] = [];
+  for (const coord of rawCoords) {
+    if (!Array.isArray(coord) || coord.length < 2) return null;
+    const lng = Number(coord[0]);
+    const lat = Number(coord[1]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+    coordinates.push([lat, lng]);
+  }
+
+  const distanceKm = Number(candidate.distance) / 1000;
+  const durationMin = Number(candidate.duration) / 60;
+  if (!Number.isFinite(distanceKm) || distanceKm <= 0) return null;
+  if (!Number.isFinite(durationMin) || durationMin < 0) return null;
+
+  const steps: RouteStep[] = [];
+  if (Array.isArray(candidate.legs)) {
+    for (const leg of candidate.legs) {
+      if (!Array.isArray(leg?.steps)) continue;
+      for (const step of leg.steps) {
+        steps.push({
+          instruction: step?.maneuver?.type
+            ? `${step.maneuver.type}${step.maneuver.modifier ? ' ' + step.maneuver.modifier : ''}`
+            : 'Continue',
+          distanceMeters: Number(step?.distance) || 0,
+          durationSeconds: Number(step?.duration) || 0,
+          name: step?.name || 'Road',
+        });
+      }
+    }
+  }
+
+  return { coordinates, distanceKm, durationMin, steps };
+}
+
+/**
+ * Request driving routes from the public OSRM server for one or more [lat, lng]
+ * waypoints. Throws a typed `RoutingError` on every failure mode (network,
+ * timeout, abort, unreadable response, no drivable route).
+ */
+export async function requestOsrmRoutes(
+  points: Array<[number, number]>,
+  options: OsrmRequestOptions = {}
+): Promise<OsrmRoute[]> {
+  if (
+    !Array.isArray(points) ||
+    points.length < 2 ||
+    points.some(
+      (p) =>
+        !Array.isArray(p) ||
+        p.length < 2 ||
+        !Number.isFinite(p[0]) ||
+        !Number.isFinite(p[1]) ||
+        Math.abs(p[0]) > 90 ||
+        Math.abs(p[1]) > 180
+    )
+  ) {
+    throw new RoutingError('At least two valid coordinates are required to plan a route.', 'invalid_request');
+  }
+
+  if (options.signal?.aborted) {
+    throw new RoutingError('Route planning was cancelled.', 'aborted');
+  }
+
+  const path = points.map(([lat, lng]) => `${lng.toFixed(6)},${lat.toFixed(6)}`).join(';');
+  const params = new URLSearchParams({
+    overview: 'full',
+    geometries: 'geojson',
+    steps: 'true',
+  });
+  if (options.alternatives && options.alternatives > 0) {
+    params.set('alternatives', String(options.alternatives));
+  }
+  const url = `${OSRM_ROUTING_BASE}/${path}?${params.toString()}`;
+
+  const controller = new AbortController();
+  const timeoutMs = options.timeoutMs ?? DEFAULT_OSRM_TIMEOUT_MS;
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  const onExternalAbort = () => controller.abort();
+  options.signal?.addEventListener('abort', onExternalAbort, { once: true });
+
+  const timeoutError = () =>
+    new RoutingError('Routing service timed out. Check your connection and try again.', 'timeout');
+
+  try {
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+      });
+    } catch (err) {
+      if (options.signal?.aborted) throw new RoutingError('Route planning was cancelled.', 'aborted');
+      if (timedOut) throw timeoutError();
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw new RoutingError('Route planning was cancelled.', 'aborted');
+      }
+      throw new RoutingError(
+        'Unable to reach the routing service. Check your internet connection and try again.',
+        'network'
+      );
+    }
+
+    if (!response || typeof response.ok !== 'boolean') {
+      throw new RoutingError('Routing service returned an unexpected response.', 'invalid_response');
+    }
+    if (!response.ok) {
+      throw new RoutingError(`Routing service returned HTTP ${response.status}.`, 'invalid_response');
+    }
+
+    let data: any;
+    try {
+      data = await response.json();
+    } catch {
+      if (options.signal?.aborted) throw new RoutingError('Route planning was cancelled.', 'aborted');
+      if (timedOut) throw timeoutError();
+      throw new RoutingError('Routing service returned unreadable data.', 'invalid_response');
+    }
+
+    if (!data || data.code !== 'Ok') {
+      const code = data && typeof data.code === 'string' ? ` (${data.code})` : '';
+      throw new RoutingError(`Routing service could not find a drivable route${code}.`, 'no_route');
+    }
+
+    const routes: OsrmRoute[] = Array.isArray(data.routes)
+      ? data.routes.map(parseOsrmRoute).filter((route: OsrmRoute | null): route is OsrmRoute => route !== null)
+      : [];
+
+    if (routes.length === 0) {
+      throw new RoutingError('Routing service did not return a usable road route.', 'no_route');
+    }
+    return routes;
+  } finally {
+    clearTimeout(timer);
+    options.signal?.removeEventListener('abort', onExternalAbort);
+  }
+}
+
+interface DetourSpec {
+  id: string;
+  label: string;
+  waypoint: [number, number];
+}
+
+function describeDetourSide(northKm: number, eastKm: number): { key: string; label: string } {
+  if (Math.abs(northKm) >= Math.abs(eastKm)) {
+    return northKm >= 0
+      ? { key: 'north', label: 'Northern loop' }
+      : { key: 'south', label: 'Southern loop' };
+  }
+  return eastKm >= 0
+    ? { key: 'east', label: 'Eastern loop' }
+    : { key: 'west', label: 'Western loop' };
+}
+
+/**
+ * Plan Emergency Corridor candidates using OSRM only:
+ *  - the direct response with up to 2 OSRM alternatives, plus
+ *  - two waypoint-detour requests offset perpendicular to the direct path
+ *    (Northern/Southern/Eastern/Western loops depending on travel axis).
+ *
+ * Detours that are not meaningfully longer than the direct route, more than
+ * 2.4x longer, or geometrically near-identical to an existing candidate are
+ * discarded. Detour request failures are non-fatal; a direct-route failure
+ * throws `RoutingError`.
+ */
+export async function planEmergencyRoute(
+  origin: { lat: number; lng: number },
+  destination: { lat: number; lng: number },
+  options: { signal?: AbortSignal; timeoutMs?: number } = {}
+): Promise<EmergencyRoutePlan> {
+  const directRoutes = await requestOsrmRoutes(
+    [
+      [origin.lat, origin.lng],
+      [destination.lat, destination.lng],
+    ],
+    { alternatives: 2, signal: options.signal, timeoutMs: options.timeoutMs }
+  );
+
+  const candidates: RawRouteCandidate[] = [];
+  const isDuplicateGeometry = (coords: [number, number][]) =>
+    candidates.some(
+      (existing) => averageSampleSeparationKm(existing.coordinates, coords) < DETOUR_SIMILARITY_KM
+    );
+
+  directRoutes.forEach((route, index) => {
+    if (isDuplicateGeometry(route.coordinates)) return;
+    candidates.push({
+      id: index === 0 ? 'direct-0' : `direct-${index}`,
+      label: index === 0 ? 'Direct route' : `Direct alternative ${index}`,
+      kind: 'direct',
+      coordinates: route.coordinates,
+      distanceKm: route.distanceKm,
+      durationMin: route.durationMin,
+      steps: route.steps,
+    });
+  });
+
+  const direct = directRoutes[0];
+  const directKm = direct.distanceKm;
+  const offsetKm = clampNumber(0.22 * directKm, 0.4, 2.2);
+
+  const midpoint = pointAtFraction(direct.coordinates, 0.5);
+  const cosLat = Math.cos((midpoint.lat * Math.PI) / 180) || 1;
+  const northKm = (destination.lat - origin.lat) * EARTH_KM_PER_DEG_LAT;
+  const eastKm = (destination.lng - origin.lng) * EARTH_KM_PER_DEG_LNG * cosLat;
+  const baseLength = Math.hypot(northKm, eastKm);
+
+  if (baseLength < 0.05) {
+    // Origin and destination are effectively the same point; no meaningful loop detours.
+    return { candidates, directKm, rejectedDetours: 0 };
+  }
+
+  // Unit perpendicular to origin -> destination, expressed as (north, east) components.
+  const perpNorth = -eastKm / baseLength;
+  const perpEast = northKm / baseLength;
+  const latOffset = (perpNorth * offsetKm) / EARTH_KM_PER_DEG_LAT;
+  const lngOffset = (perpEast * offsetKm) / (EARTH_KM_PER_DEG_LNG * cosLat);
+
+  const sideA = describeDetourSide(perpNorth * offsetKm, perpEast * offsetKm);
+  const sideB = describeDetourSide(-perpNorth * offsetKm, -perpEast * offsetKm);
+
+  const specs: DetourSpec[] = [
+    {
+      id: `detour-${sideA.key}`,
+      label: sideA.label,
+      waypoint: [midpoint.lat + latOffset, midpoint.lng + lngOffset],
+    },
+    {
+      id: `detour-${sideB.key}`,
+      label: sideB.label,
+      waypoint: [midpoint.lat - latOffset, midpoint.lng - lngOffset],
+    },
+  ];
+
+  const settled = await Promise.allSettled(
+    specs.map((spec) =>
+      requestOsrmRoutes(
+        [
+          [origin.lat, origin.lng],
+          spec.waypoint,
+          [destination.lat, destination.lng],
+        ],
+        { signal: options.signal, timeoutMs: options.timeoutMs }
+      )
+    )
+  );
+
+  if (options.signal?.aborted) {
+    throw new RoutingError('Route planning was cancelled.', 'aborted');
+  }
+
+  let rejectedDetours = 0;
+  settled.forEach((result, index) => {
+    if (result.status !== 'fulfilled') {
+      rejectedDetours++;
+      return;
+    }
+    const spec = specs[index];
+    const route = result.value[0];
+    if (!route) {
+      rejectedDetours++;
+      return;
+    }
+    const ratio = route.distanceKm / directKm;
+    if (ratio <= DETOUR_MIN_RATIO || ratio > DETOUR_MAX_RATIO) {
+      rejectedDetours++;
+      return;
+    }
+    if (isDuplicateGeometry(route.coordinates)) {
+      rejectedDetours++;
+      return;
+    }
+    candidates.push({
+      id: spec.id,
+      label: spec.label,
+      kind: 'detour',
+      coordinates: route.coordinates,
+      distanceKm: route.distanceKm,
+      durationMin: route.durationMin,
+      steps: route.steps,
+    });
+  });
+
+  return { candidates, directKm, rejectedDetours };
 }

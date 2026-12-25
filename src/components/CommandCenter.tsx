@@ -55,13 +55,13 @@ async function apiPost(path: string): Promise<{ ok: boolean; data?: any; error?:
   }
 }
 
-function StatusPill({ label, value, tone }: { label: string; value: string; tone: 'green' | 'red' | 'orange' | 'gray' }) {
+function StatusPill({ label, value, tone }: { label: string; value: string; tone: 'success' | 'danger' | 'warning' | 'muted' }) {
   return (
     <div className="flex items-center gap-1">
       <Badge tone={tone} dot>
         {value}
       </Badge>
-      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-xs text-fg-muted">{label}</span>
     </div>
   );
 }
@@ -136,7 +136,7 @@ export function CommandCenter() {
   const isConnected = backendHealth === 'healthy';
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-hidden shadow-soft">
       <CardHeader
         icon={<Activity className="size-5" />}
         title="Traffic Command Center"
@@ -146,12 +146,12 @@ export function CommandCenter() {
             <StatusPill
               label={isConnected ? 'Backend Online' : 'Backend Offline'}
               value={isConnected ? 'Online' : 'Offline'}
-              tone={isConnected ? 'green' : 'red'}
+              tone={isConnected ? 'success' : 'danger'}
             />
             <StatusPill
               label={isRunning ? (isPaused ? 'Paused' : 'Running') : 'Stopped'}
               value={isRunning ? (isPaused ? 'PAUSED' : 'RUNNING') : 'STOPPED'}
-              tone={isRunning ? (isPaused ? 'orange' : 'green') : 'red'}
+              tone={isRunning ? (isPaused ? 'warning' : 'success') : 'danger'}
             />
           </div>
         }
@@ -159,28 +159,32 @@ export function CommandCenter() {
       <div className="p-4 sm:p-5">
         {/* Status Row */}
         <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6 mb-6">
-          <div className="rounded-lg border border-border p-3">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
+          <div className="rounded-lg border border-border fill-card p-3 shadow-soft">
+            <div className="flex items-center gap-2 text-xs text-fg-muted mb-1">
               <Camera className="size-4" />
               <span>Video Source</span>
             </div>
-            <div className="text-lg font-bold tabular-nums">{status?.source || 'None'}</div>
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-lg font-bold tabular-nums text-foreground">
+              {status?.source || 'None'}
+            </div>
+            <div className="text-[11px] text-fg-muted">
               {isRunning ? 'Active' : 'No source loaded'}
             </div>
           </div>
-          <div className="rounded-lg border border-border p-3">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
+          <div className="rounded-lg border border-border fill-card p-3 shadow-soft">
+            <div className="flex items-center gap-2 text-xs text-fg-muted mb-1">
               <Activity className="size-4" />
               <span>Vehicles (Frame)</span>
             </div>
-            <div className="text-3xl font-bold tabular-nums">{status?.vehicle_count ?? 0}</div>
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-3xl font-bold tabular-nums text-foreground">
+              {status?.vehicle_count ?? 0}
+            </div>
+            <div className="text-[11px] text-fg-muted">
               {isPaused ? 'Paused' : 'Live detection'}
             </div>
           </div>
-          <div className="rounded-lg border border-border p-3">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
+          <div className="rounded-lg border border-border fill-card p-3 shadow-soft">
+            <div className="flex items-center gap-2 text-xs text-fg-muted mb-1">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 width={16}
@@ -197,49 +201,53 @@ export function CommandCenter() {
               </svg>
               <span>Unique (Session)</span>
             </div>
-            <div className="text-3xl font-bold tabular-nums">{status?.unique_vehicle_count ?? 0}</div>
-            <div className="text-[11px] text-muted-foreground">Tracked once per ID</div>
+            <div className="text-3xl font-bold tabular-nums text-foreground">
+              {status?.unique_vehicle_count ?? 0}
+            </div>
+            <div className="text-[11px] text-fg-muted">Tracked once per ID</div>
           </div>
-          <div className="rounded-lg border border-border p-3">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
+          <div className="rounded-lg border border-border fill-card p-3 shadow-soft">
+            <div className="flex items-center gap-2 text-xs text-fg-muted mb-1">
               <Clock className="size-4" />
               <span>Inference Latency</span>
             </div>
-            <div className="text-3xl font-bold tabular-nums">{status?.latency_ms ?? 0}ms</div>
-            <div className="text-[11px] text-muted-foreground">{status?.fps ?? 0} FPS</div>
+            <div className="text-3xl font-bold tabular-nums text-foreground">
+              {status?.latency_ms ?? 0}ms
+            </div>
+            <div className="text-[11px] text-fg-muted">{status?.fps ?? 0} FPS</div>
           </div>
-          <div className="rounded-lg border border-border p-3">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
+          <div className="rounded-lg border border-border fill-card p-3 shadow-soft">
+            <div className="flex items-center gap-2 text-xs text-fg-muted mb-1">
               <RefreshCw className="size-4" />
               <span>Last Update</span>
             </div>
-            <div className="text-lg font-bold tabular-nums">
+            <div className="text-lg font-bold tabular-nums text-foreground">
               {lastUpdate ? lastUpdate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}
             </div>
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-[11px] text-fg-muted">
               {isConnected ? 'Live' : 'Offline'}
             </div>
           </div>
-          <div className="rounded-lg border border-border p-3">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
+          <div className="rounded-lg border border-border fill-card p-3 shadow-soft">
+            <div className="flex items-center gap-2 text-xs text-fg-muted mb-1">
               <AlertCircle className="size-4" />
               <span>Message</span>
             </div>
-            <div className="text-sm font-medium">{status?.message || '—'}</div>
+            <div className="text-sm font-medium text-foreground">{status?.message || '—'}</div>
           </div>
         </div>
 
         {/* Controls Row */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-muted-foreground">Playback Control</span>
+            <span className="text-xs font-medium text-fg-muted">Playback Control</span>
           </div>
           <div className="flex items-center gap-2">
             {!isRunning && (
               <button
                 onClick={() => handleAction('/api/control/start', 'Start')}
                 disabled={actionLoading.has('Start') || !isConnected}
-                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-2 rounded-lg fill-primary text-primary-foreground shadow-soft disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Play className="size-4" />
                 {actionLoading.has('Start') ? 'Starting…' : 'Start'}
@@ -249,7 +257,7 @@ export function CommandCenter() {
               <button
                 onClick={() => handleAction('/api/control/pause', 'Pause')}
                 disabled={actionLoading.has('Pause')}
-                className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-orange-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-2 rounded-lg fill-warning text-warning-foreground hover:bg-warning/90 disabled:opacity-50 disabled:cursor-not-allowed shadow-soft"
               >
                 <Pause className="size-4" />
                 {actionLoading.has('Pause') ? 'Pausing…' : 'Pause'}
@@ -259,7 +267,7 @@ export function CommandCenter() {
               <button
                 onClick={() => handleAction('/api/control/resume', 'Resume')}
                 disabled={actionLoading.has('Resume')}
-                className="inline-flex items-center gap-2 rounded-lg bg-green-500 px-4 py-2 text-sm font-semibold text-green-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-2 rounded-lg fill-success text-success-foreground hover:bg-success/90 disabled:opacity-50 disabled:cursor-not-allowed shadow-soft"
               >
                 <Play className="size-4" />
                 {actionLoading.has('Resume') ? 'Resuming…' : 'Resume'}
@@ -269,7 +277,7 @@ export function CommandCenter() {
               <button
                 onClick={() => handleAction('/api/control/stop', 'Stop')}
                 disabled={actionLoading.has('Stop')}
-                className="inline-flex items-center gap-2 rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-2 rounded-lg fill-danger text-danger-foreground hover:bg-danger/90 disabled:opacity-50 disabled:cursor-not-allowed shadow-soft"
               >
                 <StopCircle className="size-4" />
                 {actionLoading.has('Stop') ? 'Stopping…' : 'Stop'}
@@ -280,7 +288,7 @@ export function CommandCenter() {
 
         {/* Error Banner */}
         {error && (
-          <div className="mb-4 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-600">
+          <div className="mb-4 flex items-start gap-2 rounded-lg border border-danger/30 fill-danger-surface p-3 text-sm text-danger">
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -289,14 +297,14 @@ export function CommandCenter() {
         {/* Quick Stats by Class */}
         {status && Object.keys(status.counts).some((k) => (status.counts as any)[k] > 0) && (
           <div className="mt-6">
-            <h3 className="text-sm font-semibold text-muted-foreground mb-3">Vehicles by Class (Current Frame)</h3>
+            <h3 className="text-sm font-semibold text-fg-muted mb-3">Vehicles by Class (Current Frame)</h3>
             <div className="grid gap-2 sm:grid-cols-5">
               {['car', 'motorcycle', 'bus', 'truck', 'bicycle'].map((cls) => {
                 const count = (status.counts as any)[cls] || 0;
                 return (
-                  <div key={cls} className="rounded-lg border border-border p-3 text-center">
-                    <div className="text-[11px] text-muted-foreground font-medium capitalize">{cls}</div>
-                    <div className="text-2xl font-bold tabular-nums">{count}</div>
+                  <div key={cls} className="rounded-lg border border-border fill-card p-3 text-center shadow-soft">
+                    <div className="text-[11px] text-fg-muted font-medium capitalize">{cls}</div>
+                    <div className="text-2xl font-bold tabular-nums text-foreground">{count}</div>
                   </div>
                 );
               })}

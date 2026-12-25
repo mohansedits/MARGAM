@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+﻿import { useState, useEffect, useCallback } from 'react';
 import {
   Navigation,
   Shield,
@@ -12,11 +12,11 @@ import { fetchRealRoute } from '../services/routingService';
 const API_BASE = (import.meta.env.VITE_YOLO_API_URL || 'http://localhost:8000').replace(/\/$/, '');
 
 const CONGESTION_COLORS: Record<string, string> = {
-  Low: '#22c55e',
-  Moderate: '#f59e0b',
-  High: '#f97316',
-  Severe: '#ef4444',
-  Unknown: '#64748b',
+  Low: '#16A34A',
+  Moderate: '#D97706',
+  High: '#DC2626',
+  Severe: '#DC2626',
+  Unknown: '#64748B',
 };
 
 const CONGESTION_LABELS: Record<string, string> = {
@@ -115,7 +115,7 @@ export function RouteComparison() {
     try {
       const fetched: any[] = [];
 
-      // Route 1: Server compute-route (Google or OSRM fallback)
+      // Route 1: Server compute-route (OSRM road geometry / fallback)
       try {
         const r1 = await fetchRealRoute(startPoint.lat, startPoint.lng, destPoint.lat, destPoint.lng);
         fetched.push({
@@ -242,7 +242,7 @@ export function RouteComparison() {
   const isRunning = alternatives.length > 0;
 
   return (
-    <Card>
+    <Card className="shadow-soft">
       <CardHeader
         icon={<Shield className="size-5" />}
         title="Route Alternative Comparison"
@@ -250,26 +250,26 @@ export function RouteComparison() {
         right={
           <div className="flex items-center gap-2">
             <Badge
-              tone={loading ? 'orange' : isRunning ? 'green' : 'gray'}
+              tone={loading ? 'warning' : isRunning ? 'success' : 'muted'}
               dot
             >
-              {loading ? 'Computing…' : `${alternatives.length} routes`}
+              {loading ? 'Computingâ€¦' : `${alternatives.length} routes`}
             </Badge>
           </div>
         }
       />
       <div className="p-4 sm:p-5">
         {error && (
-          <div className="mb-4 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-600">
+          <div className="mb-4 flex items-start gap-2 rounded-lg border border-danger/30 fill-danger-surface p-3 text-sm text-danger">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
         {alternatives.length === 0 && !loading && !error && (
-          <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
+          <div className="flex flex-col items-center justify-center py-10 text-center text-fg-muted">
             <Navigation className="size-12 opacity-50 mb-3" />
-            <p className="font-medium">No route alternatives available</p>
+            <p className="font-medium text-foreground">No route alternatives available</p>
             <p className="text-sm">Set origin and destination in the routing panel to compute alternatives.</p>
           </div>
         )}
@@ -277,12 +277,12 @@ export function RouteComparison() {
         {alternatives.length > 0 && (
           <div>
             <div className="mb-6">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-fg-muted mb-3">
                 Ranking Weights (configurable)
               </h3>
               <div className="grid gap-2 sm:grid-cols-3">
                 {['travelTime', 'distance', 'congestion'].map((key) => (
-                  <div key={key} className="rounded-lg border border-border p-3">
+                  <div key={key} className="rounded-lg border border-border fill-card p-3 shadow-soft">
                     <div className="flex items-center justify-between mb-1">
                       <span className="text-xs font-medium text-foreground">
                         {key.charAt(0).toUpperCase() + key.slice(1)}
@@ -291,16 +291,16 @@ export function RouteComparison() {
                         {Math.round((weights as any)[key] * 100)}%
                       </span>
                     </div>
-                    <div className="h-1 bg-muted rounded-full overflow-hidden">
+                    <div className="h-1 bg-border rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-primary rounded-full transition-all duration-300"
+                        className="h-full bg-primary rounded-full transition-colors duration-300"
                         style={{ width: `${(weights as any)[key] * 100}%` }}
                       ></div>
                     </div>
                   </div>
                 ))}
-                <p className="mt-2 text-[10px] text-muted-foreground">
-                  Adjust weights to change route ranking. Scores are normalized 0–100 per factor.
+                <p className="mt-2 text-[10px] text-fg-muted">
+                  Adjust weights to change route ranking. Scores are normalized 0â€“100 per factor.
                 </p>
               </div>
 
@@ -308,16 +308,16 @@ export function RouteComparison() {
                 {alternatives.map((route) => (
                   <div
                     key={route.id}
-                    className={`rounded-lg border p-4 transition-all ${
+                    className={`rounded-lg border p-4 transition-colors ${
                       route.rank === 1
-                        ? 'border-primary bg-primary/5 shadow-sm ring-1 ring-primary/20'
-                        : 'border-border bg-muted/30 hover:border-border/50'
+                        ? 'border-primary fill-primary-surface shadow-soft ring-1 ring-primary/20'
+                        : 'border-border fill-card hover:bg-muted hover:border-border'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3 mb-2">
                       <div className="flex items-center gap-2">
                         <Badge
-                          tone={route.rank === 1 ? 'green' : 'gray'}
+                          tone={route.rank === 1 ? 'success' : 'muted'}
                           dot
                         >
                           #{route.rank}
@@ -326,7 +326,7 @@ export function RouteComparison() {
                           {route.label}
                         </span>
                         {route.labelText && (
-                          <Badge tone="blue">
+                          <Badge tone="primary">
                             {route.labelText}
                           </Badge>
                         )}
@@ -335,40 +335,40 @@ export function RouteComparison() {
                         <div className="font-mono text-sm font-bold text-foreground">
                           {route.durationMin} min
                         </div>
-                        <div className="text-[10px] text-muted-foreground">
+                        <div className="text-[10px] text-fg-muted">
                           {route.distanceKm} km
                         </div>
                       </div>
                     </div>
 
                     <div className="grid gap-3 sm:grid-cols-4 mb-3">
-                      <div className="rounded-lg border border-border p-2">
+                      <div className="rounded-lg border border-border fill-card p-2 shadow-soft">
                         <div className="flex items-center justify-between mb-1">
-                          <span className="text-[10px] text-muted-foreground">Distance</span>
+                          <span className="text-[10px] text-fg-muted">Distance</span>
                           <span className="text-[11px] font-mono font-bold text-foreground">
                             {route.distanceKm.toFixed(1)} km
                           </span>
                         </div>
-                        <div className="text-[10px] text-muted-foreground">
+                        <div className="text-[10px] text-fg-muted">
                           {((route.distanceKm / Math.max(...alternatives.map((a) => a.distanceKm))) * 100).toFixed(0)}% of max
                         </div>
                       </div>
-                      <div className="rounded-lg border border-border p-2">
+                      <div className="rounded-lg border border-border fill-card p-2 shadow-soft">
                         <div className="flex items-center justify-between mb-1">
-                          <span className="text-[10px] text-muted-foreground">ETA</span>
+                          <span className="text-[10px] text-fg-muted">ETA</span>
                           <span className="text-[11px] font-mono font-bold text-foreground">
                             {route.durationMin} min
                           </span>
                         </div>
-                        <div className="text-[10px] text-muted-foreground">
+                        <div className="text-[10px] text-fg-muted">
                           {((route.durationMin / Math.max(...alternatives.map((a) => a.durationMin))) * 100).toFixed(0)}% of max
                         </div>
                       </div>
-                      <div className="rounded-lg border border-border p-2">
+                      <div className="rounded-lg border border-border fill-card p-2 shadow-soft">
                         <div className="flex items-center justify-between mb-1">
-                          <span className="text-[10px] text-muted-foreground">Congestion</span>
-                          <span className="text-[11px] font-mono font-bold">
-                            {route.congestionScore !== null ? route.congestionScore.toFixed(0) : '—'}
+                          <span className="text-[10px] text-fg-muted">Congestion</span>
+                          <span className="text-[11px] font-mono font-bold text-foreground">
+                            {route.congestionScore !== null ? route.congestionScore.toFixed(0) : 'â€”'}
                           </span>
                         </div>
                         <div className="text-[10px] font-medium">
@@ -377,32 +377,32 @@ export function RouteComparison() {
                             : 'No data'}
                         </div>
                       </div>
-                      <div className="rounded-lg border border-border p-2">
+                      <div className="rounded-lg border border-border fill-card p-2 shadow-soft">
                         <div className="flex items-center justify-between mb-1">
-                          <span className="text-[10px] text-muted-foreground">Score</span>
+                          <span className="text-[10px] text-fg-muted">Score</span>
                           <span className="text-[11px] font-mono font-bold text-primary">
                             {route.score}
                           </span>
                         </div>
-                        <div className="text-[10px] text-muted-foreground">/ 100</div>
+                        <div className="text-[10px] text-fg-muted">/ 100</div>
                       </div>
                     </div>
 
                     <div className="mb-2">
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-[10px] font-semibold text-muted-foreground">
+                        <span className="text-[10px] font-semibold text-fg-muted">
                           Why this route?
                         </span>
-                        <Badge tone={route.rank === 1 ? 'green' : 'gray'} dot>
+                        <Badge tone={route.rank === 1 ? 'success' : 'muted'} dot>
                           Rank #{route.rank}
                         </Badge>
                       </div>
-                      <p className="text-xs text-muted-foreground italic">{route.reason}</p>
+                      <p className="text-xs text-fg-muted italic">{route.reason}</p>
                     </div>
 
                     {route.dataStale && (
-                      <div className="mt-2 rounded-lg border border-orange-200 bg-orange-50/50 p-2">
-                        <div className="flex items-center gap-2 text-[10px] text-orange-600">
+                      <div className="mt-2 rounded-lg border border-warning/30 fill-warning-surface p-2">
+                        <div className="flex items-center gap-2 text-[10px] text-warning">
                           <AlertTriangle className="size-3.5" />
                           <span>
                             Congestion data is stale (&gt;5 min). Route ranking may not reflect current conditions.
@@ -411,8 +411,8 @@ export function RouteComparison() {
                       </div>
                     )}
                     {!route.congestionScore && !route.dataStale && (
-                      <div className="mt-2 rounded-lg border border-blue-200 bg-blue-50/50 p-2">
-                        <div className="flex items-center gap-2 text-[10px] text-blue-600">
+                      <div className="mt-2 rounded-lg border border-primary/20 fill-primary-surface p-2">
+                        <div className="flex items-center gap-2 text-[10px] text-primary">
                           <Info className="size-3.5" />
                           <span>
                             Using global congestion indicator. Location-specific traffic observations not yet available
@@ -424,31 +424,31 @@ export function RouteComparison() {
                   </div>
                 ))}
 
-                <div className="mt-6 rounded-lg border border-border bg-card p-4">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">
+                <div className="mt-6 rounded-lg border border-border fill-card p-4 shadow-soft">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-fg-muted mb-3">
                     Operational Route Summary
                   </h3>
                   <div className="grid gap-2 sm:grid-cols-2">
                     <div>
-                      <div className="text-[10px] text-muted-foreground">Recommended Route</div>
+                      <div className="text-[10px] text-fg-muted">Recommended Route</div>
                       <div className="font-bold text-foreground">{alternatives[0].label}</div>
-                      <div className="text-[10px] text-muted-foreground">
-                        {alternatives[0].durationMin} min · {alternatives[0].distanceKm.toFixed(1)} km
+                      <div className="text-[10px] text-fg-muted">
+                        {alternatives[0].durationMin} min Â· {alternatives[0].distanceKm.toFixed(1)} km
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-muted-foreground">Congestion Context</div>
+                      <div className="text-[10px] text-fg-muted">Congestion Context</div>
                       <div className="font-bold text-foreground">
                         {alternatives[0].congestionCategory
                           ? CONGESTION_LABELS[alternatives[0].congestionCategory]
                           : 'No data'}
                       </div>
-                      <div className="text-[10px] text-muted-foreground">
+                      <div className="text-[10px] text-fg-muted">
                         Score: {alternatives[0].score}/100
                       </div>
                     </div>
                   </div>
-                  <p className="mt-3 text-[10px] text-muted-foreground">
+                  <p className="mt-3 text-[10px] text-fg-muted">
                     This is a decision-support tool. Route recommendations are based on configurable weights and available
                     traffic data. Always verify road conditions before dispatching emergency vehicles.
                   </p>
@@ -456,8 +456,9 @@ export function RouteComparison() {
               </div>
             </div>
           </div>
-        )}
+          )}
         </div>
       </Card>
   );
 }
+

@@ -6,27 +6,29 @@ import { cn } from '../lib/utils';
 const levelMeta: Record<
   AlertLevel,
   {
-    tone: 'red' | 'orange' | 'blue' | 'green';
+    tone: BadgeToneType;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }
 > = {
-  critical: { tone: 'red', label: 'Critical', icon: Siren },
-  warning: { tone: 'orange', label: 'Warning', icon: TriangleAlert },
-  info: { tone: 'blue', label: 'Info', icon: Info },
-  blockage: { tone: 'red', label: 'Road blockage', icon: Octagon },
-  success: { tone: 'green', label: 'Success', icon: CircleCheck },
+  critical: { tone: 'danger', label: 'Critical', icon: Siren },
+  warning: { tone: 'warning', label: 'Warning', icon: TriangleAlert },
+  info: { tone: 'primary', label: 'Info', icon: Info },
+  blockage: { tone: 'danger', label: 'Road blockage', icon: Octagon },
+  success: { tone: 'success', label: 'Success', icon: CircleCheck },
 };
+
+type BadgeToneType = 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'muted' | 'outline' | 'green' | 'blue' | 'gray' | 'orange' | 'red';
 
 export function EmergencyAlerts() {
   const { alerts } = useSim();
 
   return (
-    <Card>
+    <Card className="shadow-soft">
       <CardHeader
         icon={<Bell className="size-5" />}
         title="Emergency Alerts"
-        right={<Badge tone="gray">{alerts.length}</Badge>}
+        right={<Badge tone="muted">{alerts.length}</Badge>}
       />
 
       <ul className="max-h-80 divide-y divide-border overflow-y-auto">
@@ -39,19 +41,19 @@ export function EmergencyAlerts() {
               <Icon
                 className={cn(
                   'mt-0.5 size-5 shrink-0',
-                  meta.tone === 'red'
-                    ? 'text-destructive'
-                    : meta.tone === 'orange'
-                    ? 'text-warning'
-                    : meta.tone === 'green'
-                    ? 'text-primary'
-                    : 'text-info'
+                  meta.tone === 'danger'
+                    ? 'text-danger'
+                    : meta.tone === 'warning'
+                      ? 'text-warning'
+                      : meta.tone === 'success'
+                        ? 'text-success'
+                        : 'text-primary'
                 )}
               />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <Badge tone={meta.tone}>{meta.label}</Badge>
-                  <span className="font-mono text-xs text-muted-foreground">{item.time}</span>
+                  <span className="font-mono text-xs text-fg-muted">{item.time}</span>
                 </div>
                 <p className="mt-1 text-sm text-foreground">{item.text}</p>
               </div>

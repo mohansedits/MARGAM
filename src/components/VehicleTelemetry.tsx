@@ -77,12 +77,12 @@ export function VehicleTelemetry() {
     if (error) {
       return (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <Card key="error" className="col-span-6 p-4">
-            <AlertCircle className="size-5 text-red-600" />
-            <div className="mt-2 text-sm text-red-600 font-medium">
+          <Card key="error" className="col-span-6 p-4 shadow-soft">
+            <AlertCircle className="size-5 text-danger" />
+            <div className="mt-2 text-sm text-danger font-medium">
               Cannot reach YOLO backend — telemetry unavailable
             </div>
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-[11px] text-fg-muted">
               Start the Python backend at http://localhost:8000 to view real telemetry.
             </div>
           </Card>
@@ -91,10 +91,10 @@ export function VehicleTelemetry() {
     }
     return (
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <Card key="loading" className="col-span-6 p-4">
+        <Card key="loading" className="col-span-6 p-4 shadow-soft">
           <div className="flex items-center gap-3">
             <Activity className="size-5 text-primary" />
-            <span className="text-sm font-semibold text-muted-foreground">Loading telemetry…</span>
+            <span className="text-sm font-semibold text-fg-muted">Loading telemetry…</span>
           </div>
         </Card>
       </div>
@@ -165,26 +165,26 @@ export function VehicleTelemetry() {
       {telemetryItems.map((item) => {
         const Icon = item.icon;
         return (
-          <Card key={item.label} className="p-4">
+          <Card key={item.label} className="p-4 shadow-soft">
             <Icon className="size-5 text-primary" />
             <div className="mt-2 font-mono text-3xl font-bold text-foreground">{item.value}</div>
-            <div className="text-xs font-semibold text-muted-foreground">{item.label}</div>
-            <div className="text-[11px] text-muted-foreground">{item.sub}</div>
+            <div className="text-xs font-semibold text-fg-muted">{item.label}</div>
+            <div className="text-[11px] text-fg-muted">{item.sub}</div>
           </Card>
         );
       })}
 
-      <Card className="col-span-2 flex items-center justify-between p-4 sm:col-span-3 lg:col-span-6">
-        <span className="text-sm font-semibold text-muted-foreground">
+      <Card className="col-span-2 flex items-center justify-between p-4 sm:col-span-3 lg:col-span-6 shadow-soft">
+        <span className="text-sm font-semibold text-fg-muted">
           YOLO Backend Telemetry
         </span>
-        <Badge tone={status.running ? 'green' : 'orange'} dot>
+        <Badge tone={status.running ? 'success' : 'warning'} dot>
           {status.running ? 'LIVE' : 'IDLE'}
         </Badge>
       </Card>
 
       {error && (
-        <div key="error" className="col-span-6 p-4 text-sm text-red-600 rounded-lg border border-red-500/30 bg-red-500/10">
+        <div key="error" className="col-span-6 p-4 text-sm text-danger rounded-lg border border-danger/30 fill-danger-surface">
           <AlertCircle className="mr-2 size-4 shrink-0" />
           {error}
         </div>

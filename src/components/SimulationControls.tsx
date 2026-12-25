@@ -23,47 +23,47 @@ export function SimulationControls() {
       icon: Siren,
       onClick: startEmergency,
       done: phase !== 'idle',
-      cls: 'bg-destructive text-destructive-foreground hover:brightness-110',
+      cls: 'fill-danger text-danger-foreground hover:bg-danger/90 shadow-soft',
     },
     {
       label: 'Toggle Congestion',
       icon: TrafficCone,
       onClick: simulateTraffic,
       done: heavyTraffic,
-      cls: 'bg-warning text-warning-foreground hover:brightness-105',
+      cls: 'fill-warning text-warning-foreground hover:bg-warning/90 shadow-soft',
     },
     {
       label: 'Report Road Blockage',
       icon: Ban,
       onClick: createBlockage,
       done: blocked,
-      cls: 'bg-secondary text-secondary-foreground hover:opacity-90',
+      cls: 'fill-card text-foreground border-border hover:bg-muted shadow-soft',
     },
     {
       label: 'Optimize / Detour',
       icon: Sparkles,
       onClick: optimizeRoute,
       done: false,
-      cls: 'bg-info text-primary-foreground hover:brightness-110',
+      cls: 'fill-secondary-surface text-secondary hover:bg-secondary/90 shadow-soft',
     },
     {
       label: 'Preempt Green Corridor',
       icon: Waypoints,
       onClick: activateCorridor,
       done: corridor,
-      cls: 'bg-primary text-primary-foreground hover:brightness-105',
+      cls: 'fill-primary text-primary-foreground hover:bg-primary/90 shadow-soft',
     },
     {
       label: 'Reset Dispatch',
       icon: RotateCcw,
       onClick: reset,
       done: false,
-      cls: 'border border-border bg-card text-foreground hover:bg-muted',
+      cls: 'fill-card text-foreground border-border hover:bg-muted shadow-soft',
     },
   ];
 
   return (
-    <Card id="simulation">
+    <Card id="simulation" className="shadow-soft">
       <CardHeader
         icon={<Play className="size-5" />}
         title="Emergency Operations Console"
@@ -78,7 +78,7 @@ export function SimulationControls() {
               key={b.label}
               onClick={b.onClick}
               className={cn(
-                'relative flex flex-col items-center justify-center gap-2 rounded-xl p-3.5 text-center text-xs font-bold shadow-sm transition active:scale-[0.98] cursor-pointer',
+                'relative flex flex-col items-center justify-center gap-2 rounded-xl p-3.5 text-center text-xs font-bold transition-colors active:scale-[0.98] cursor-pointer border border-transparent',
                 b.cls
               )}
             >

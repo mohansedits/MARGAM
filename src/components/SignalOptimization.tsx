@@ -143,8 +143,6 @@ function estimateQueueLength(
   congestionScore: number,
   signalCount: number
 ): number {
-  // Estimate vehicles waiting per signal based on congestion and stopped ratio
-  // Formula: vehicles per signal = congestionScore/100 * 8 vehicles max per signal
   const vehiclesPerSignal = (congestionScore / 100) * 8;
   return Math.round(vehiclesPerSignal * signalCount);
 }
@@ -155,7 +153,7 @@ function scoreStrategy(
   efficiencyFactor: number,
   weights: { time: number; congestion: number; reliability: number }
 ): number {
-  const timeScore = Math.max(0, 100 - delay * 2); // Lower delay = higher score
+  const timeScore = Math.max(0, 100 - delay * 2);
   const congestionScoreNorm = Math.max(0, 100 - congestionScore);
   const reliabilityScore = efficiencyFactor * 100;
   return Math.round(
@@ -228,7 +226,6 @@ export function SignalOptimization() {
 
   const potentialSavings = Math.max(0, currentDelay - bestStrategy.delay);
 
-  // Historical performance comparison: average delay under each strategy using historical congestion
   const historicalScores = congestionHistory.map((h) => h.score);
   const avgHistoricalCongestion =
     historicalScores.length > 0
@@ -245,39 +242,27 @@ export function SignalOptimization() {
     historicalStrategyPerformance[0]
   );
 
-  // Vehicle volume from backend
   const vehicleCount = backendStatus?.vehicle_count ?? 0;
   const uniqueVehicleCount = backendStatus?.unique_vehicle_count ?? 0;
   const backendCounts = backendStatus?.counts ?? {};
   const backendUniqueCounts = backendStatus?.unique_counts ?? {};
 
-  const congestionColor =
-    congestionCategory === 'Low'
-      ? '#22c55e'
-      : congestionCategory === 'Moderate'
-      ? '#f59e0b'
-      : congestionCategory === 'High'
-      ? '#f97316'
-      : congestionCategory === 'Severe'
-      ? '#ef4444'
-      : '#64748b';
-
   return (
-    <Card>
+    <Card className="shadow-soft">
       <CardHeader
         icon={<TrafficCone className="size-5" />}
         title="Traffic Signal Optimization"
         sub="Signal timing recommendations for signalized intersections along the route"
         right={
-          <Badge tone={corridor ? 'green' : 'orange'} dot>
+          <Badge tone={corridor ? 'success' : 'warning'} dot>
             {corridor ? 'GREEN CORRIDOR ACTIVE' : 'STANDBY'}
           </Badge>
         }
       />
       <div className="p-4 sm:p-5">
         {/* Disclaimer */}
-        <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50/50 p-3">
-          <div className="flex items-start gap-2 text-[10px] text-amber-600">
+        <div className="mb-6 rounded-lg border border-warning/30 fill-warning-surface p-3">
+          <div className="flex items-start gap-2 text-[10px] text-warning">
             <Shield className="size-3.5" />
             <span>
               Decision-Support Tool. Recommendations are based on simulation models and available traffic data.
@@ -287,7 +272,7 @@ export function SignalOptimization() {
         </div>
 
         {error && (
-          <div className="mb-4 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-600">
+          <div className="mb-4 flex items-start gap-2 rounded-lg border border-danger/30 fill-danger-surface p-3 text-sm text-danger">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -295,7 +280,7 @@ export function SignalOptimization() {
 
         {/* Traffic Volume Summary */}
         <div className="mb-6">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Traffic Volume Summary</h3>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-fg-muted mb-3">Traffic Volume Summary</h3>
           <div className="grid gap-3 sm:grid-cols-6">
             <MetricCard
               label="Vehicles (Current Frame)"
@@ -338,7 +323,7 @@ export function SignalOptimization() {
               icon={<Activity className="size-4" />}
             />
           </div>
-          <p className="mt-2 text-[10px] text-muted-foreground">
+          <p className="mt-2 text-[10px] text-fg-muted">
             Vehicle counts come from live YOLO detection on the active video source. Unique vehicles are counted once
             per track ID per session.
           </p>
@@ -352,12 +337,12 @@ export function SignalOptimization() {
             icon={<Gauge className="size-4" />}
             tone={
               congestionScore >= 75
-                ? 'red'
+                ? 'danger'
                 : congestionScore >= 50
-                ? 'orange'
-                : congestionScore >= 25
-                ? 'gray'
-                : 'green'
+                  ? 'warning'
+                  : congestionScore >= 25
+                    ? 'muted'
+                    : 'success'
             }
           />
           <MetricCard
@@ -369,41 +354,63 @@ export function SignalOptimization() {
             label="Estimated Queue Length"
             value={queueLength + ' vehicles'}
             icon={<TrafficCone className="size-4" />}
-            tone={queueLength > 20 ? 'red' : queueLength > 10 ? 'orange' : 'green'}
+            tone={queueLength > 20 ? 'danger' : queueLength > 10 ? 'warning' : 'success'}
           />
           <MetricCard
             label="Potential Savings"
             value={potentialSavings + 's'}
             icon={<Activity className="size-4" />}
-            tone={potentialSavings > 0 ? 'green' : 'gray'}
+            tone={potentialSavings > 0 ? 'success' : 'muted'}
           />
         </div>
 
         {/* Signalized Intersections Along Route */}
         <div className="mb-6">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Signalized Intersections ({signalCount})</h3>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-fg-muted mb-3">Signalized Intersections ({signalCount})</h3>
           <div className="space-y-2">
-            {signalsOnRoute.map((signal) => (
-              <div
-                key={signal.id}
-                className="flex items-center justify-between p-3 rounded-lg border border-border bg-muted/30"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-2">
-                    <span className={"w-2 h-2 rounded-full " + (signal.isGreen ? '#22c55e' : '#ef4444')}></span>
-                    <span className="font-medium text-sm">{signal.name}</span>
+            {signalsOnRoute.map((signal) => {
+              const state = signal.state ?? (signal.isGreen ? 'green' : 'red');
+              const stateLabel = state.toUpperCase();
+              const tone = state === 'green' ? 'success' : state === 'yellow' ? 'warning' : 'danger';
+              const dotClass =
+                state === 'green' ? 'bg-success' : state === 'yellow' ? 'bg-warning' : 'bg-danger';
+              const textClass =
+                state === 'green'
+                  ? 'text-success'
+                  : state === 'yellow'
+                    ? 'text-warning'
+                    : 'text-danger';
+              const actionLabel =
+                state === 'green' ? 'CLEAR' : state === 'yellow' ? 'CAUTION' : 'STOP';
+              return (
+                <div
+                  key={signal.id}
+                  className="flex items-center justify-between gap-2 p-3 rounded-lg border border-border fill-card shadow-soft"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className={`w-2 h-2 shrink-0 rounded-full ${dotClass}`}></span>
+                      <span className="font-medium text-sm truncate">{signal.name}</span>
+                    </div>
+                    <span className={`text-xs font-bold ${textClass}`}>{stateLabel}</span>
+                    {signal.preempted && (
+                      <span className="text-[10px] font-semibold text-fg-muted">preempted</span>
+                    )}
                   </div>
-                  <span className={"text-xs font-bold " + (signal.isGreen ? 'text-green-600' : 'text-red-600')}>
-                    {signal.isGreen ? 'GREEN' : 'RED'}
-                  </span>
+                  <Badge tone={tone} dot>
+                    {actionLabel}
+                  </Badge>
                 </div>
-                <Badge tone={signal.isGreen ? 'green' : 'red'} dot>
-                  {signal.isGreen ? 'CLEAR' : 'STOP'}
-                </Badge>
-              </div>
-            ))}
+              );
+            })}
+            {signalsOnRoute.length === 0 && (
+              <p className="rounded-lg border border-dashed border-border fill-surface p-3 text-xs text-fg-muted">
+                No simulated signals on the active route. Plan a route with OSRM to populate signal
+                markers.
+              </p>
+            )}
           </div>
-          <p className="mt-2 text-[10px] text-muted-foreground">
+          <p className="mt-2 text-[10px] text-fg-muted">
             Signal states are simulated for demonstration. Real signal state would come from connected traffic
             controller data or computer-vision observation of signal heads.
           </p>
@@ -411,8 +418,8 @@ export function SignalOptimization() {
 
         {/* Signal Phase Strategy Comparison */}
         <div className="mb-6">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Signal Phase Strategy Comparison</h3>
-          <p className="text-[10px] text-muted-foreground mb-3">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-fg-muted mb-3">Signal Phase Strategy Comparison</h3>
+          <p className="text-[10px] text-fg-muted mb-3">
             Estimated delay at {signalCount} signalized intersections under current congestion conditions
             (score: {congestionScore.toFixed(0)} / 100, category: {congestionCategory}).
           </p>
@@ -420,19 +427,19 @@ export function SignalOptimization() {
             {strategyResults.map((s) => {
               const isBest = s === bestStrategy;
               const isSelected = s.id === selectedStrategyId;
-              const borderClass = isSelected ? 'border-primary bg-primary/5' : 'border-border bg-muted/30 hover:border-border/50';
+              const borderClass = isSelected ? 'border-primary fill-primary-surface' : 'border-border fill-card hover:bg-muted hover:border-border';
               return (
                 <div
                   key={s.id}
-                  className={"flex items-center justify-between p-3 rounded-lg border " + borderClass + " cursor-pointer"}
+                  className={`flex items-center justify-between p-3 rounded-lg border ${borderClass} cursor-pointer`}
                 >
                   <div className="flex items-center gap-3">
                     <span className="font-medium">{s.name}</span>
-                    <span className="text-xs text-muted-foreground">{s.description}</span>
+                    <span className="text-xs text-fg-muted">{s.description}</span>
                   </div>
                   <div className="flex items-center gap-4">
-                    <span className="text-[10px] text-muted-foreground">{s.delay}s est. delay</span>
-                    <span className="text-[10px] text-muted-foreground">{s.queueLength} veh. queue</span>
+                    <span className="text-[10px] text-fg-muted">{s.delay}s est. delay</span>
+                    <span className="text-[10px] text-fg-muted">{s.queueLength} veh. queue</span>
                     <span className="text-xs font-mono font-bold">
                       {isBest ? 'BEST' : isSelected ? 'SELECTED' : ''}
                     </span>
@@ -445,26 +452,30 @@ export function SignalOptimization() {
 
         {/* Active Strategy Selector */}
         <div className="mb-6">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Active Signal Strategy</h3>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-fg-muted mb-3">Active Signal Strategy</h3>
           <div className="grid gap-2 sm:grid-cols-3">
             {SIGNAL_STRATEGIES.map((s) => (
               <button
                 key={s.id}
                 onClick={() => setSelectedStrategyId(s.id)}
-                className={"rounded-lg border p-3 text-center text-xs font-bold transition cursor-pointer " + (selectedStrategyId === s.id ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-muted/30 text-muted-foreground hover:bg-muted')}
+                className={`rounded-lg border p-3 text-center text-xs font-bold transition-colors cursor-pointer border-transparent ${
+                  selectedStrategyId === s.id
+                    ? 'fill-primary-surface text-primary shadow-soft'
+                    : 'fill-card text-fg-muted hover:bg-muted hover:border-border border-border'
+                }`}
               >
                 <div className="text-[11px]">{s.name}</div>
-                <div className="text-[10px] text-muted-foreground mt-1">{estimateDelay(signalCount, congestionScore, s)}s est. delay</div>
+                <div className="text-[10px] text-fg-muted mt-1">{estimateDelay(signalCount, congestionScore, s)}s est. delay</div>
               </button>
             ))}
           </div>
-          <p className="mt-2 text-[10px] text-muted-foreground">Selected: {selectedStrategy.name} — {selectedStrategy.description}</p>
+          <p className="mt-2 text-[10px] text-fg-muted">Selected: {selectedStrategy.name} — {selectedStrategy.description}</p>
         </div>
 
         {/* Historical Performance Comparison */}
         <div className="mb-6">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Historical Performance Comparison</h3>
-          <p className="text-[10px] text-muted-foreground mb-3">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-fg-muted mb-3">Historical Performance Comparison</h3>
+          <p className="text-[10px] text-fg-muted mb-3">
             Average delay under each strategy using {congestionHistory.length} historical congestion observations
             (average historical congestion score: {avgHistoricalCongestion.toFixed(0)} / 100).
           </p>
@@ -474,14 +485,14 @@ export function SignalOptimization() {
               return (
                 <div
                   key={s.id}
-                  className="flex items-center justify-between p-3 rounded-lg border border-border bg-muted/30"
+                  className="flex items-center justify-between p-3 rounded-lg border border-border fill-muted shadow-soft"
                 >
                   <div className="flex items-center gap-3">
                     <span className="font-medium">{s.name}</span>
-                    <span className="text-xs text-muted-foreground">{s.description}</span>
+                    <span className="text-xs text-fg-muted">{s.description}</span>
                   </div>
                   <div className="flex items-center gap-4">
-                    <span className="text-[10px] text-muted-foreground">{s.avgDelay}s avg. delay</span>
+                    <span className="text-[10px] text-fg-muted">{s.avgDelay}s avg. delay</span>
                     <span className="text-xs font-mono font-bold">
                       {isHistoricalBest ? 'BEST HISTORICAL' : ''}
                     </span>
@@ -490,27 +501,27 @@ export function SignalOptimization() {
               );
             })}
           </div>
-          <p className="mt-2 text-[10px] text-muted-foreground">
-            Historical comparison uses congestion scores from {congestionHistory.length} past observations. Current
+          <p className="mt-2 text-[10px] text-fg-muted">
+            Historical comparison uses congestion scores from {congestionHistory.length} past congestion observations. Current
             congestion score: {congestionScore.toFixed(0)} / 100 ({congestionCategory}).
           </p>
         </div>
 
         {/* Recommendation */}
-        <div className="mb-6 rounded-lg border border-blue-200 bg-blue-50/50 p-4">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-blue-600 mb-2">Recommendation</h3>
+        <div className="mb-6 rounded-lg border border-primary/20 fill-primary-surface p-4">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-primary mb-2">Recommendation</h3>
           <div className="flex items-start gap-3">
-            <Shield className="size-4 text-blue-600" />
+            <Shield className="size-4 text-secondary" />
             <div className="flex-1">
               <div className="font-medium text-foreground">
                 Recommended strategy: <span className="font-bold">{bestStrategy.name}</span>
               </div>
-              <div className="text-sm text-muted-foreground">
+              <div className="text-sm text-fg-muted">
                 {bestStrategy.description}. Estimated delay: {bestStrategy.delay}s at {signalCount} signalized
                 intersections with current congestion score of {congestionScore.toFixed(0)} / 100.
               </div>
               {potentialSavings > 0 && (
-                <div className="mt-1 text-xs text-green-600 font-medium">
+                <div className="mt-1 text-xs text-success font-medium">
                   Potential delay reduction vs. current strategy: {potentialSavings}s
                 </div>
               )}
@@ -520,8 +531,8 @@ export function SignalOptimization() {
 
         {/* Data Quality Notice */}
         {(congestionStale || congestionConfidence < 0.5) && (
-          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50/50 p-3">
-            <div className="flex items-center gap-2 text-[10px] text-amber-600">
+          <div className="mt-4 rounded-lg border border-warning/30 fill-warning-surface p-3">
+            <div className="flex items-center gap-2 text-[10px] text-warning">
               <Info className="size-3.5" />
               <span>
                 {congestionStale
@@ -533,12 +544,12 @@ export function SignalOptimization() {
         )}
 
         {/* Model Assumptions */}
-        <div className="mt-4 rounded-lg border border-blue-200 bg-blue-50/50 p-3">
-          <div className="flex items-start gap-2 text-[10px] text-blue-600">
+        <div className="mt-4 rounded-lg border border-primary/20 fill-primary-surface p-3">
+          <div className="flex items-start gap-2 text-[10px] text-primary">
             <Info className="size-3.5" />
             <span>Model Assumptions</span>
           </div>
-          <ul className="mt-2 text-[10px] text-muted-foreground space-y-1 list-disc pl-4">
+          <ul className="mt-2 text-[10px] text-fg-muted space-y-1 list-disc pl-4">
             <li>Delay model: {signalCount} signals × base delay + congestion penalty ÷ strategy efficiency</li>
             <li>Queue length estimate: congestion score / 100 × 8 vehicles per signal × {signalCount} signals</li>
             <li>Congestion score is from global traffic intelligence (not location-specific per intersection)</li>

@@ -44,14 +44,14 @@ export function EmergencyRoutePanel() {
 
   const routeStatus =
     phase === 'arrived'
-      ? { text: 'ARRIVED', tone: 'green' as const }
+      ? { text: 'ARRIVED', tone: 'success' as const }
       : phase === 'running'
-      ? { text: rerouted ? 'REROUTED DETOUR' : 'ACTIVE CORRIDOR', tone: 'green' as const }
-      : routeCoordinates && routeCoordinates.length > 0
-      ? { text: 'OPTIMIZED', tone: 'blue' as const }
-      : analyzing
-      ? { text: 'CALCULATING', tone: 'blue' as const }
-      : { text: 'STANDBY', tone: 'gray' as const };
+        ? { text: rerouted ? 'REROUTED DETOUR' : 'ACTIVE CORRIDOR', tone: 'success' as const }
+        : routeCoordinates && routeCoordinates.length > 0
+          ? { text: 'OPTIMIZED', tone: 'primary' as const }
+          : analyzing
+            ? { text: 'CALCULATING', tone: 'primary' as const }
+            : { text: 'STANDBY', tone: 'muted' as const };
 
   const trafficLabel = heavyTraffic ? 'CONGESTED' : corridor ? 'CLEARED' : 'MODERATE';
 
@@ -83,7 +83,7 @@ export function EmergencyRoutePanel() {
   ];
 
   return (
-    <Card id="emergency-route" className="overflow-hidden">
+    <Card id="emergency-route" className="overflow-hidden shadow-soft">
       <CardHeader
         icon={<Siren className="size-5" />}
         title="Emergency Route Operations"
@@ -96,25 +96,25 @@ export function EmergencyRoutePanel() {
       />
 
       {/* Primary Estimated Arrival Time (ETA) Live Counter Card */}
-      <div className="border-b border-border bg-gradient-to-br from-card via-accent/30 to-card p-4">
+      <div className="border-b border-border fill-card p-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-fg-muted">
             <Timer className="size-4 text-primary" />
             <span>Estimated Arrival Time (ETA)</span>
           </div>
           {phase === 'running' ? (
-            <span className="flex items-center gap-1.5 rounded-full border border-primary/30 bg-accent px-2 py-0.5 text-[10px] font-extrabold text-accent-foreground">
+            <span className="flex items-center gap-1.5 rounded-full border border-primary/20 fill-primary-surface px-2 py-0.5 text-[10px] font-extrabold text-primary">
               <span className="size-2 animate-ping rounded-full bg-primary" />
-              LIVE COUNTDOWN
+              Live Countdown
             </span>
           ) : phase === 'arrived' ? (
-            <span className="flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400">
+            <span className="flex items-center gap-1 rounded-full border border-success/20 fill-success-surface px-2 py-0.5 text-[10px] font-extrabold text-success">
               <CheckCircle2 className="size-3" />
-              DELIVERED
+              Delivered
             </span>
           ) : (
-            <span className="rounded-full border border-border bg-background px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
-              STANDBY
+            <span className="rounded-full border border-border fill-card px-2 py-0.5 text-[10px] font-bold text-fg-muted">
+              Standby
             </span>
           )}
         </div>
@@ -123,13 +123,13 @@ export function EmergencyRoutePanel() {
         <div className="mt-3 flex items-center justify-center gap-2">
           {/* Minutes Box */}
           <div className="flex flex-col items-center">
-            <div className="flex min-w-[76px] items-center justify-center rounded-2xl border border-border bg-card px-3 py-2 text-center shadow-inner">
+            <div className="flex min-w-[76px] items-center justify-center rounded-xl border border-border fill-card p-3 py-2 text-center shadow-soft">
               <span className="font-mono text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
                 {mins}
               </span>
             </div>
-            <span className="mt-1 text-[10px] font-extrabold tracking-widest text-muted-foreground uppercase">
-              MINUTES
+            <span className="mt-1 text-[10px] font-extrabold tracking-widest text-fg-muted uppercase">
+              Minutes
             </span>
           </div>
 
@@ -137,20 +137,20 @@ export function EmergencyRoutePanel() {
 
           {/* Seconds Box */}
           <div className="flex flex-col items-center">
-            <div className="flex min-w-[76px] items-center justify-center rounded-2xl border border-border bg-card px-3 py-2 text-center shadow-inner">
+            <div className="flex min-w-[76px] items-center justify-center rounded-xl border border-border fill-card p-3 py-2 text-center shadow-soft">
               <span className="font-mono text-3xl sm:text-4xl font-extrabold tracking-tight text-primary">
                 {secs}
               </span>
             </div>
-            <span className="mt-1 text-[10px] font-extrabold tracking-widest text-muted-foreground uppercase">
-              SECONDS
+            <span className="mt-1 text-[10px] font-extrabold tracking-widest text-fg-muted uppercase">
+              Seconds
             </span>
           </div>
         </div>
 
         {/* Duration Formula Breakdown based on Active Distance & Speed */}
-        <div className="mt-3 rounded-xl border border-border/80 bg-background/80 p-2.5 text-xs">
-          <div className="flex items-center justify-between text-muted-foreground">
+        <div className="mt-3 rounded-xl border border-border fill-card p-3 shadow-soft text-xs">
+          <div className="flex items-center justify-between text-fg-muted">
             <span className="flex items-center gap-1 font-semibold">
               <Gauge className="size-3 text-primary" />
               Speed: <b className="text-foreground">{speedKmh} km/h</b>
@@ -167,20 +167,20 @@ export function EmergencyRoutePanel() {
 
           {/* Transit Progress Bar */}
           <div className="mt-2">
-            <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground mb-1">
+            <div className="flex items-center justify-between text-[10px] font-bold text-fg-muted mb-1">
               <span>Route Progress</span>
               <span className="font-mono text-primary">{Math.round(progressPercent * 100)}%</span>
             </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-border">
               <div
-                className="h-full bg-primary transition-all duration-200 glow-green"
+                className="h-full bg-primary transition-colors duration-300"
                 style={{ width: `${Math.round(progressPercent * 100)}%` }}
               />
             </div>
           </div>
 
           {/* Formula Explanation */}
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-border/60 pt-1.5 text-[10px] text-muted-foreground">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-border/60 pt-1.5 text-[10px] text-fg-muted">
             <span>
               Model: <code className="font-mono text-foreground font-semibold">{remainingDistanceKm} km @ {speedKmh} km/h + junction buffer</code>
             </span>
@@ -195,7 +195,7 @@ export function EmergencyRoutePanel() {
 
         {/* Interactive Speed & Simulation Pace Calibration */}
         {showSpeedControls && (
-          <div className="mt-2.5 space-y-2.5 rounded-xl border border-border bg-card p-2.5 text-xs fade-up">
+          <div className="mt-2.5 space-y-2.5 rounded-xl border border-border fill-card p-3 shadow-soft text-xs">
             <div>
               <div className="flex items-center justify-between mb-1">
                 <span className="text-[11px] font-bold text-foreground">
@@ -208,10 +208,10 @@ export function EmergencyRoutePanel() {
                   <button
                     key={preset.label}
                     onClick={() => setSpeedKmh(preset.speed)}
-                    className={`rounded-lg px-2 py-1.5 text-center text-[11px] font-bold transition cursor-pointer ${
+                    className={`rounded-lg px-2 py-1.5 text-center text-[11px] font-bold transition-colors cursor-pointer border border-transparent ${
                       speedKmh === preset.speed
-                        ? 'bg-primary text-primary-foreground shadow-xs'
-                        : 'border border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
+                        ? 'fill-primary text-primary-foreground shadow-soft'
+                        : 'fill-card text-fg-muted hover:bg-muted hover:text-foreground hover:border-border'
                     }`}
                   >
                     <div>{preset.speed} km/h</div>
@@ -226,7 +226,7 @@ export function EmergencyRoutePanel() {
                 <span className="text-[11px] font-bold text-foreground">
                   Simulation Playback Pace:
                 </span>
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-[10px] text-fg-muted">
                   {simPace === 1 ? 'Realistic ~55s run' : simPace === 2 ? 'Brisk ~28s run' : 'Fast ~14s run'}
                 </span>
               </div>
@@ -235,10 +235,10 @@ export function EmergencyRoutePanel() {
                   <button
                     key={opt.label}
                     onClick={() => setSimPace(opt.value)}
-                    className={`rounded-lg px-2 py-1 text-center text-[11px] font-bold transition cursor-pointer ${
+                    className={`rounded-lg px-2 py-1 text-center text-[11px] font-bold transition-colors cursor-pointer border border-transparent ${
                       simPace === opt.value
-                        ? 'bg-primary text-primary-foreground shadow-xs'
-                        : 'border border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
+                        ? 'fill-primary text-primary-foreground shadow-soft'
+                        : 'fill-card text-fg-muted hover:bg-muted hover:text-foreground hover:border-border'
                     }`}
                   >
                     {opt.label}
@@ -260,13 +260,13 @@ export function EmergencyRoutePanel() {
         <MetricCard
           label="Hospital Destination"
           icon={<Building2 className="size-3.5" />}
-          value={<span className="truncate block" title={destPoint.name}>{destPoint.name}</span>}
+          value={<span className="truncate block text-foreground" title={destPoint.name}>{destPoint.name}</span>}
         />
         <MetricCard
           label="Corridor Traffic"
           icon={<TrafficCone className="size-3.5" />}
           value={trafficLabel}
-          tone={trafficLabel === 'CLEARED' ? 'green' : trafficLabel === 'CONGESTED' ? 'orange' : 'blue'}
+          tone={trafficLabel === 'CLEARED' ? 'success' : trafficLabel === 'CONGESTED' ? 'warning' : 'primary'}
         />
         <MetricCard
           label="Corridor State"
@@ -278,7 +278,7 @@ export function EmergencyRoutePanel() {
           label="Total Path"
           icon={<Navigation className="size-3.5" />}
           value={
-            <span className="font-mono text-2xl font-bold">
+            <span className="font-mono text-2xl font-bold text-foreground">
               {distanceKm.toFixed(1)} km
             </span>
           }
@@ -288,7 +288,7 @@ export function EmergencyRoutePanel() {
           icon={<Activity className="size-3.5" />}
           value={
             <span className="font-mono text-2xl font-bold text-primary">
-              {speedKmh} <span className="text-sm font-normal text-muted-foreground">km/h</span>
+              {speedKmh} <span className="text-sm font-normal text-fg-muted">km/h</span>
             </span>
           }
         />
@@ -298,7 +298,7 @@ export function EmergencyRoutePanel() {
       <div className="px-4 pb-3">
         <a
           href="#driver-guidance"
-          className="group block rounded-xl border border-primary/30 bg-accent/40 p-3 transition hover:border-primary/60 hover:bg-accent/60"
+          className="group block rounded-xl border border-primary/20 fill-primary-surface p-3 transition-colors hover:border-primary/40 hover:bg-primary/40"
         >
           <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-primary">
             <span className="flex items-center gap-1.5">
@@ -314,8 +314,8 @@ export function EmergencyRoutePanel() {
             {rerouted
               ? 'Detour active: execute safe maneuver onto bypass arterial.'
               : corridor
-              ? `Hold center corridor at ${speedKmh} km/h. Automated Green Wave engaged.`
-              : `Defensive emergency heading toward ${destPoint.name}. Siren active.`}
+                ? `Hold center corridor at ${speedKmh} km/h. Automated Green Wave engaged.`
+                : `Defensive emergency heading toward ${destPoint.name}. Siren active.`}
           </p>
         </a>
       </div>
@@ -325,14 +325,14 @@ export function EmergencyRoutePanel() {
         <button
           onClick={startRoute}
           disabled={phase === 'running'}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-4 text-base font-extrabold tracking-wide text-primary-foreground shadow-soft transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+          className="flex w-full items-center justify-center gap-2 rounded-xl fill-primary text-primary-foreground shadow-soft transition-colors hover:bg-primary/90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
         >
           <Zap className="size-5" />
           {phase === 'running'
             ? 'AMBULANCE EN ROUTE'
             : phase === 'arrived'
-            ? 'PATIENT TRANSFERRED — RESET'
-            : 'ENGAGE EMERGENCY CORRIDOR'}
+              ? 'PATIENT TRANSFERRED — RESET'
+              : 'ENGAGE EMERGENCY CORRIDOR'}
         </button>
       </div>
     </Card>

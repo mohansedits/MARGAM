@@ -1,9 +1,9 @@
-# MARGAM Setup Guide
+﻿# MARGAM Setup Guide
 
 ## Prerequisites
 
 - Node.js 20+ and npm
-- Python 3.10–3.12
+- Python 3.10â€“3.12
 - A traffic video (MP4, AVI, MOV, MKV, or WebM, up to 500 MB)
 
 ## Project Directory
@@ -76,7 +76,6 @@ YOLO_FRAME_SAMPLE_RATE=1
 
 # Frontend
 VITE_YOLO_API_URL=http://localhost:8000
-VITE_GOOGLE_MAPS_API_KEY=your_google_maps_key  # Optional, for Google Maps
 ```
 
 ## API Endpoints

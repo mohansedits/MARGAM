@@ -70,9 +70,9 @@ export function AIDriverCopilot() {
 
   const [guidance, setGuidance] = useState<DriverGuidance>({
     primaryDirective: corridor
-      ? `Hold center corridor at ${speedKmh} km/h. Traffic signals ahead preempted green to ${destPoint.name}.`
-      : `Proceed defensively on main arterial toward ${destPoint.name}. Siren engaged.`,
-    speedAdvisory: `Optimal emergency transit at ${speedKmh} km/h. Green wave active.`,
+      ? `SIMULATED GREEN CORRIDOR: Hold center corridor at ${speedKmh} km/h. Traffic signals ahead preempted green to ${destPoint.name}.`
+      : `SIMULATED TRANSIT: Proceed defensively on main arterial toward ${destPoint.name}. Siren engaged.`,
+    speedAdvisory: `Simulated advisory: optimal emergency transit at ${speedKmh} km/h. Green wave active.`,
     lanePositioning: 'Maintain center-left lane for maximum emergency clearance.',
     hazardAlert: heavyTraffic
       ? 'High congestion approaching flyover; watch for civilian vehicles yielding to right.'
@@ -111,7 +111,6 @@ export function AIDriverCopilot() {
     },
   ]);
 
-  // Voice speech synthesis synthesizer for hands-free audio announcements
   const speakText = (text: string) => {
     if (!voiceEnabled || typeof window === 'undefined' || !window.speechSynthesis) return;
     try {
@@ -125,69 +124,81 @@ export function AIDriverCopilot() {
     }
   };
 
-  const fetchDriverGuidance = async (queryType: string = 'tactical_briefing', customQuestion?: string) => {
-    setLoading(true);
-    try {
-      const res = await fetch('/api/driver-guidance', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          origin: startPoint.name,
-          destination: destPoint.name,
-          distanceKm,
-          remainingDistanceKm,
-          speedKmh,
-          etaMin,
-          corridorActive: corridor,
-          heavyTraffic,
-          blocked,
-          queryType,
-          driverQuestion: customQuestion,
-          currentPhase: phase,
-        }),
-      });
+  /**
+   * Local deterministic decision-support guidance (simulated).
+   * The legacy Express /api/driver-guidance endpoint is not part of the
+   * FastAPI backend, so directives are computed locally and clearly marked
+   * as simulations — never presented as live dispatch instructions.
+   */
+  const fetchDriverGuidance = (queryType: string = 'tactical_briefing', customQuestion?: string) => {
+    const primaryDirective = blocked
+      ? `SIMULATED DETOUR: Incident ahead. Hold ${speedKmh} km/h, signal right, and follow the diversion toward ${destPoint.name}.`
+      : phase === 'arrived'
+        ? `SIMULATED ARRIVAL: ${destPoint.name} trauma intake reached. Deactivate siren and hand over to intake.`
+        : corridor
+          ? `SIMULATED GREEN CORRIDOR: Hold center lane at ${speedKmh} km/h. Signals ahead preempted green toward ${destPoint.name}.`
+          : `SIMULATED TRANSIT: Proceed defensively toward ${destPoint.name} with emergency lights active.`;
 
-      if (res.ok) {
-        const data = await res.json();
-        if (data.guidance) {
-          setGuidance(data.guidance);
-          setSource(data.source || 'gemini');
-
-          const logText = customQuestion && data.guidance.driverAnswer
-            ? `Q: "${customQuestion}" → ${data.guidance.driverAnswer}`
-            : data.guidance.primaryDirective;
-
-          setGuidanceLog((prev) => [
-            {
-              time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-              text: logText,
-              tag: customQuestion
-                ? 'DRIVER Q&A'
-                : blocked
-                ? 'DETOUR ADVISORY'
-                : corridor
-                ? 'GREEN CORRIDOR'
-                : 'TACTICAL BRIEF',
-            },
-            ...prev.slice(0, 6),
-          ]);
-
-          if (voiceEnabled) {
-            const callout = customQuestion && data.guidance.driverAnswer
-              ? data.guidance.driverAnswer
-              : data.guidance.spokenCallout || data.guidance.primaryDirective;
-            speakText(callout);
+    const updated: DriverGuidance = {
+      primaryDirective,
+      speedAdvisory: `Simulated advisory: ${speedKmh} km/h · ${remainingDistanceKm.toFixed(1)} km remaining · ETA ${etaMin} min.`,
+      lanePositioning: blocked
+        ? 'Simulated lane plan: shift right before the incident and rejoin via the detour junction.'
+        : 'Simulated lane plan: maintain center-left lane for emergency clearance.',
+      hazardAlert: heavyTraffic
+        ? 'Simulated congestion advisory: expect delayed civilian yielding at the next junction.'
+        : 'Simulated advisory: primary intersections clear on the active route.',
+      patientStabilityNote: 'Maintain smooth linear braking on turns to protect trauma patient IV lines.',
+      spokenCallout: `Simulated driver directive: ${primaryDirective}`,
+      turnInstructions: blocked
+        ? [
+            { instruction: `Depart ${startPoint.name} with emergency lights active`, distance: '200m', action: 'depart' as const },
+            { instruction: 'Simulated detour: shift right around blocked segment', distance: '600m', action: 'detour' as const },
+            { instruction: 'Rejoin main arterial after incident clearance', distance: '1.1 km', action: 'straight' as const },
+            { instruction: `Arrive at ${destPoint.name} Trauma Intake Bay 2`, distance: '300m', action: 'arrive' as const },
+          ]
+        : [
+            { instruction: `Depart ${startPoint.name} with emergency lights active`, distance: '200m', action: 'depart' as const },
+            { instruction: 'Pass through Signal Node S-1 with preemption active', distance: '850m', action: 'straight' as const },
+            { instruction: 'Maintain corridor alignment through automated Green Wave zone', distance: '1.4 km', action: 'straight' as const },
+            { instruction: `Arrive at ${destPoint.name} Trauma Intake Bay 2`, distance: '300m', action: 'arrive' as const },
+          ],
+      ...(customQuestion
+        ? {
+            driverAnswer: `Simulated tactical response to "${customQuestion}": ${primaryDirective} Confirm each signal phase before proceeding.`,
           }
-        }
-      }
-    } catch (err) {
-      console.warn('Driver guidance request fallback:', err);
-    } finally {
-      setLoading(false);
+        : {}),
+    };
+
+    setGuidance(updated);
+    setSource('local_engine');
+
+    const logText = customQuestion && updated.driverAnswer
+      ? `Q: "${customQuestion}" → ${updated.driverAnswer}`
+      : updated.primaryDirective;
+
+    setGuidanceLog((prev) => [
+      {
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        text: logText,
+        tag: customQuestion
+          ? 'DRIVER Q&A (SIMULATED)'
+          : blocked
+            ? 'DETOUR ADVISORY (SIMULATED)'
+            : corridor
+              ? 'GREEN CORRIDOR (SIMULATED)'
+              : 'TACTICAL BRIEF (SIMULATED)',
+      },
+      ...prev.slice(0, 6),
+    ]);
+
+    if (voiceEnabled) {
+      speakText(customQuestion && updated.driverAnswer
+        ? updated.driverAnswer
+        : updated.spokenCallout || updated.primaryDirective);
     }
   };
 
-  // Handle custom driver query submit
   const handleQuerySubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!driverQuery.trim() || loading) return;
@@ -196,7 +207,6 @@ export function AIDriverCopilot() {
     fetchDriverGuidance('driver_inquiry', q);
   };
 
-  // Speech recognition for hands-free driver microphone input
   const handleToggleVoiceInput = () => {
     if (typeof window === 'undefined') return;
 
@@ -246,7 +256,6 @@ export function AIDriverCopilot() {
     }
   };
 
-  // Automatically refresh tactical guidance when key route events happen
   const prevBlockedRef = useRef(blocked);
   const prevCorridorRef = useRef(corridor);
   const prevPhaseRef = useRef(phase);
@@ -273,7 +282,6 @@ export function AIDriverCopilot() {
     }
   }, [blocked, corridor, phase]);
 
-  // Determine active step index based on journey progress
   const steps = guidance.turnInstructions || [];
   const activeStepIdx = Math.min(
     steps.length - 1,
@@ -281,31 +289,30 @@ export function AIDriverCopilot() {
   );
 
   return (
-    <Card id="driver-guidance" className="overflow-hidden border-primary/30 shadow-md">
+    <Card id="driver-guidance" className="overflow-hidden shadow-soft border-primary/20">
       <CardHeader
         icon={<Bot className="size-5 text-primary" />}
         title="AI Driver Instruction & Tactical Copilot"
         sub="In-cockpit real-time emergency navigation directives & voice dispatch"
         right={
           <div className="flex flex-wrap items-center gap-2">
-            {/* Hands-Free Voice Dispatch Switcher */}
             <button
               onClick={() => {
                 const next = !voiceEnabled;
                 setVoiceEnabled(next);
                 if (next) speakText(guidance.spokenCallout);
               }}
-              className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+              className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
                 voiceEnabled
-                  ? 'border-primary/40 bg-accent text-accent-foreground shadow-xs'
-                  : 'border-border bg-background text-muted-foreground hover:bg-muted'
+                  ? 'border-primary/40 fill-primary-surface text-primary shadow-xs'
+                  : 'border-border fill-card text-fg-muted hover:bg-muted'
               }`}
               title={voiceEnabled ? 'Mute voice instructions' : 'Enable hands-free verbal announcements'}
             >
               {voiceEnabled ? <Volume2 className="size-3.5 text-primary" /> : <VolumeX className="size-3.5" />}
               <span>{voiceEnabled ? 'Voice Dispatch: ON' : 'Voice Dispatch: OFF'}</span>
             </button>
-            <Badge tone={source === 'gemini' ? 'blue' : 'green'}>
+            <Badge tone={source === 'gemini' ? 'blue' : 'success'}>
               {source === 'gemini' ? 'Gemini 3.8 Flash' : 'Tactical Edge Engine'}
             </Badge>
           </div>
@@ -313,11 +320,10 @@ export function AIDriverCopilot() {
       />
 
       <div className="p-5 space-y-5">
-        {/* Primary Driver Command HUD Banner */}
-        <div className="relative overflow-hidden rounded-2xl border-2 border-primary/50 bg-gradient-to-r from-accent/90 via-card to-accent/40 p-5 shadow-soft">
+        <div className="relative overflow-hidden rounded-xl border-2 border-primary/20 fill-primary-surface p-5 shadow-soft">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-start gap-3.5">
-              <div className="mt-1 flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md">
+              <div className="mt-1 flex size-12 shrink-0 items-center justify-center rounded-xl fill-primary text-primary-foreground shadow-md">
                 <Navigation className="size-6" />
               </div>
               <div className="space-y-1">
@@ -326,13 +332,13 @@ export function AIDriverCopilot() {
                     PRIMARY DRIVER DIRECTIVE
                   </span>
                   {phase === 'running' && (
-                    <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400">
-                      <span className="size-1.5 animate-ping rounded-full bg-emerald-500" />
+                    <span className="flex items-center gap-1 rounded-full fill-success-surface px-2 py-0.5 text-[10px] font-extrabold text-success">
+                      <span className="size-1.5 animate-ping rounded-full bg-success" />
                       LIVE HUD
                     </span>
                   )}
                   {blocked && (
-                    <span className="flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-extrabold text-amber-600 dark:text-amber-400">
+                    <span className="flex items-center gap-1 rounded-full fill-warning-surface px-2 py-0.5 text-[10px] font-extrabold text-warning">
                       <AlertTriangle className="size-3" />
                       DETOUR ACTIVE
                     </span>
@@ -348,7 +354,7 @@ export function AIDriverCopilot() {
               <button
                 onClick={() => fetchDriverGuidance('manual_refresh')}
                 disabled={loading}
-                className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-xs transition hover:bg-muted disabled:opacity-50 cursor-pointer"
+                className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border fill-card text-foreground shadow-xs transition-colors hover:bg-muted disabled:opacity-50 cursor-pointer"
                 title="Refresh AI Driver Instructions"
               >
                 <RefreshCw className={`size-4.5 ${loading ? 'animate-spin text-primary' : ''}`} />
@@ -356,15 +362,14 @@ export function AIDriverCopilot() {
             </div>
           </div>
 
-          {/* Audio Announcement Quick Play Bar */}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-primary/20 pt-3">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground italic">
+            <div className="flex items-center gap-2 text-xs text-fg-muted italic">
               <Radio className="size-3.5 text-primary shrink-0 animate-pulse" />
               <span>“{guidance.spokenCallout}”</span>
             </div>
             <button
               onClick={() => speakText(guidance.spokenCallout)}
-              className="flex items-center gap-1.5 rounded-xl border border-primary/30 bg-card px-3 py-1.5 text-xs font-bold text-foreground shadow-xs hover:bg-muted cursor-pointer"
+              className="flex items-center gap-1.5 rounded-xl border border-primary/30 fill-card px-3 py-1.5 text-xs font-bold text-foreground shadow-xs transition-colors hover:bg-muted cursor-pointer"
             >
               <Volume2 className="size-3.5 text-primary" />
               Speak Callout
@@ -372,9 +377,8 @@ export function AIDriverCopilot() {
           </div>
         </div>
 
-        {/* Turn-by-Turn Navigational Maneuvers for the Driver */}
         {steps.length > 0 && (
-          <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
+          <div className="rounded-xl border border-border fill-card p-4 shadow-soft">
             <div className="flex items-center justify-between pb-3 border-b border-border">
               <div className="flex items-center gap-2">
                 <Compass className="size-4 text-primary" />
@@ -382,7 +386,7 @@ export function AIDriverCopilot() {
                   Turn-by-Turn Emergency Navigation Maneuvers
                 </h4>
               </div>
-              <span className="text-xs font-semibold text-muted-foreground">
+              <span className="text-xs font-semibold text-fg-muted">
                 {steps.length} sequential waypoints
               </span>
             </div>
@@ -397,13 +401,13 @@ export function AIDriverCopilot() {
                     case 'depart':
                       return <Zap className="size-4 text-primary" />;
                     case 'turn-left':
-                      return <CornerUpLeft className="size-4 text-blue-500" />;
+                      return <CornerUpLeft className="size-4 text-secondary" />;
                     case 'turn-right':
-                      return <CornerUpRight className="size-4 text-blue-500" />;
+                      return <CornerUpRight className="size-4 text-secondary" />;
                     case 'detour':
-                      return <AlertTriangle className="size-4 text-amber-500" />;
+                      return <AlertTriangle className="size-4 text-warning" />;
                     case 'arrive':
-                      return <Building2 className="size-4 text-emerald-500" />;
+                      return <Building2 className="size-4 text-success" />;
                     default:
                       return <ArrowUp className="size-4 text-primary" />;
                   }
@@ -412,22 +416,22 @@ export function AIDriverCopilot() {
                 return (
                   <div
                     key={idx}
-                    className={`flex items-center justify-between gap-3 rounded-xl p-3 border transition-all ${
+                    className={`flex items-center justify-between gap-3 rounded-xl p-3 border transition-colors ${
                       isActive
-                        ? 'border-primary bg-accent/60 shadow-xs'
+                        ? 'border-primary fill-primary-surface shadow-soft'
                         : isPassed
-                        ? 'border-border/40 bg-muted/30 opacity-70'
-                        : 'border-border bg-background'
+                          ? 'border-border/40 fill-muted opacity-70'
+                          : 'border-border fill-card'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div
                         className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${
                           isActive
-                            ? 'bg-primary text-primary-foreground font-black'
+                            ? 'fill-primary text-primary-foreground font-black'
                             : isPassed
-                            ? 'bg-muted text-muted-foreground'
-                            : 'bg-card border border-border text-foreground'
+                              ? 'fill-muted text-fg-muted'
+                              : 'fill-card border border-border text-foreground'
                         }`}
                       >
                         {getIcon()}
@@ -449,13 +453,13 @@ export function AIDriverCopilot() {
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono text-xs font-bold text-muted-foreground">
+                      <span className="font-mono text-xs font-bold text-fg-muted">
                         {step.distance}
                       </span>
                       <button
                         onClick={() => speakText(step.instruction)}
                         title="Speak this instruction"
-                        className="p-1 rounded-md text-muted-foreground hover:text-foreground cursor-pointer"
+                        className="p-1 rounded-md text-fg-muted hover:text-foreground cursor-pointer"
                       >
                         <Volume2 className="size-3" />
                       </button>
@@ -467,11 +471,9 @@ export function AIDriverCopilot() {
           </div>
         )}
 
-        {/* 4-Card Tactical Cockpit Telemetry Grid */}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Speed Advisory */}
-          <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
+          <div className="rounded-xl border border-border fill-card p-3.5 shadow-soft">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-fg-muted">
               <Gauge className="size-4 text-primary" />
               <span>Speed Advisory</span>
             </div>
@@ -480,9 +482,8 @@ export function AIDriverCopilot() {
             </p>
           </div>
 
-          {/* Lane Positioning */}
-          <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
+          <div className="rounded-xl border border-border fill-card p-3.5 shadow-soft">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-fg-muted">
               <Compass className="size-4 text-primary" />
               <span>Lane Positioning</span>
             </div>
@@ -491,9 +492,8 @@ export function AIDriverCopilot() {
             </p>
           </div>
 
-          {/* Road Hazard Warning */}
-          <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-amber-500">
+          <div className="rounded-xl border border-border fill-card p-3.5 shadow-soft">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-warning">
               <AlertTriangle className="size-4" />
               <span>Choke-Point / Hazard</span>
             </div>
@@ -502,9 +502,8 @@ export function AIDriverCopilot() {
             </p>
           </div>
 
-          {/* Patient Comfort & G-force Protocol */}
-          <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-rose-500">
+          <div className="rounded-xl border border-border fill-card p-3.5 shadow-soft">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-danger">
               <HeartPulse className="size-4" />
               <span>Patient Transit Protocol</span>
             </div>
@@ -514,8 +513,7 @@ export function AIDriverCopilot() {
           </div>
         </div>
 
-        {/* Two-Way Driver Radio / Copilot Direct Intercom */}
-        <div className="rounded-2xl border border-border bg-gradient-to-b from-card to-background p-4 shadow-xs space-y-3">
+        <div className="rounded-xl border border-border fill-card p-4 shadow-soft">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Radio className="size-4 text-primary" />
@@ -523,12 +521,11 @@ export function AIDriverCopilot() {
                 Driver Tactical Radio Intercom (Gemini Copilot)
               </h4>
             </div>
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-[11px] text-fg-muted">
               Voice or instant text input
             </span>
           </div>
 
-          {/* Query input form */}
           <form onSubmit={handleQuerySubmit} className="flex items-center gap-2">
             <div className="relative flex-1">
               <input
@@ -536,17 +533,17 @@ export function AIDriverCopilot() {
                 value={driverQuery}
                 onChange={(e) => setDriverQuery(e.target.value)}
                 placeholder="Ask Copilot (e.g. 'Is Signal S-2 green?', 'Recommend smoothest lane', 'Check detour time')..."
-                className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-xs font-medium text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                className="w-full rounded-xl border border-border fill-card px-4 py-2.5 text-xs font-medium text-foreground placeholder:text-fg-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-ring shadow-soft"
               />
             </div>
 
             <button
               type="button"
               onClick={handleToggleVoiceInput}
-              className={`flex size-10 shrink-0 items-center justify-center rounded-xl border transition cursor-pointer ${
+              className={`flex size-10 shrink-0 items-center justify-center rounded-xl border transition-colors cursor-pointer ${
                 isListening
-                  ? 'border-rose-500 bg-rose-500 text-white animate-pulse'
-                  : 'border-border bg-card text-foreground hover:bg-muted'
+                  ? 'border-danger fill-danger text-danger-foreground animate-pulse'
+                  : 'border-border fill-card text-foreground hover:bg-muted'
               }`}
               title={isListening ? 'Stop listening' : 'Press to speak query'}
             >
@@ -556,30 +553,29 @@ export function AIDriverCopilot() {
             <button
               type="submit"
               disabled={loading || !driverQuery.trim()}
-              className="flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground shadow-xs transition hover:brightness-105 disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-1.5 rounded-xl fill-primary px-4 py-2.5 text-xs font-bold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
             >
               {loading ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
               <span className="hidden sm:inline">Transmit</span>
             </button>
           </form>
 
-          {/* Quick Driver Action Buttons */}
           <div className="pt-1">
-            <p className="text-[11px] font-bold text-muted-foreground mb-1.5">
+            <p className="text-[11px] font-bold text-fg-muted mb-1.5">
               Instant Cockpit Tactical Queries:
             </p>
             <div className="flex flex-wrap gap-2">
               {[
-                { label: '🎙️ Situational Briefing', q: 'full_briefing' },
-                { label: '🚦 Scan Signal Preemption', q: 'intersection_hazards' },
-                { label: '⚠️ Check Alternate Bypass Detour', q: 'detour_eval' },
-                { label: '🏥 Trauma Bay Intake Readiness', q: 'bay_readiness' },
+                { label: 'Situational Briefing', q: 'full_briefing' },
+                { label: 'Scan Signal Preemption', q: 'intersection_hazards' },
+                { label: 'Check Alternate Bypass Detour', q: 'detour_eval' },
+                { label: 'Trauma Bay Intake Readiness', q: 'bay_readiness' },
               ].map((btn) => (
                 <button
                   key={btn.label}
                   onClick={() => fetchDriverGuidance(btn.q)}
                   disabled={loading}
-                  className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-xs transition hover:bg-muted disabled:opacity-50 cursor-pointer"
+                  className="flex items-center gap-1.5 rounded-xl border border-border fill-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-muted disabled:opacity-50 cursor-pointer"
                 >
                   {loading ? <Loader2 className="size-3 animate-spin text-primary" /> : null}
                   <span>{btn.label}</span>
@@ -589,31 +585,30 @@ export function AIDriverCopilot() {
           </div>
         </div>
 
-        {/* Chronological Directives Log */}
         {guidanceLog.length > 0 && (
           <div className="space-y-2 border-t border-border pt-3">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-fg-muted">
               Recent Cockpit Audio & Directives History:
             </p>
             <div className="max-h-32 overflow-y-auto space-y-1.5 pr-1 text-xs">
               {guidanceLog.map((item, idx) => (
                 <div
                   key={idx}
-                  className="flex items-center justify-between gap-2 rounded-lg bg-card p-2.5 border border-border/70"
+                  className="flex items-center justify-between gap-2 rounded-lg fill-card p-2.5 border border-border/70 shadow-soft"
                 >
                   <span className="font-semibold text-foreground truncate flex-1">
                     {item.text}
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="rounded bg-muted px-1.5 py-0.5 text-[9px] font-bold text-muted-foreground">
+                    <span className="rounded fill-muted px-1.5 py-0.5 text-[9px] font-bold text-fg-muted">
                       {item.tag}
                     </span>
-                    <span className="font-mono text-[10px] text-muted-foreground">
+                    <span className="font-mono text-[10px] text-fg-muted">
                       {item.time}
                     </span>
                     <button
                       onClick={() => speakText(item.text)}
-                      className="p-1 rounded text-muted-foreground hover:text-foreground cursor-pointer"
+                      className="p-1 rounded text-fg-muted hover:text-foreground cursor-pointer"
                       title="Speak log item"
                     >
                       <Volume2 className="size-3" />

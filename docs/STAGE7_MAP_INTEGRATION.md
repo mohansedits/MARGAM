@@ -1,4 +1,4 @@
-# STAGE 7: Real Map & Traffic Data Integration
+﻿# STAGE 7: Real Map & Traffic Data Integration
 
 ## Overview
 Implemented interactive map integration with **OpenStreetMap (Leaflet) as the default, free provider** and Google Maps as an optional provider requiring an API key. Connected traffic analysis sessions to geographic locations with proper data source attribution.
@@ -18,8 +18,7 @@ Implemented interactive map integration with **OpenStreetMap (Leaflet) as the de
 - **Library**: `@vis.gl/react-google-maps`
 - **Features**: Live traffic layer, satellite/hybrid/terrain views, places
 - **Cost**: Requires Google Cloud billing enabled + API key
-- **Configuration**: Requires `VITE_GOOGLE_MAPS_API_KEY` or `VITE_USER_GOOGLE_MAPS_KEY` environment variable
-- **Behavior if key missing**: Shows non-blocking informational message; OpenStreetMap remains available and is the default
+- **Configuration**: Requires `- **Behavior if key missing**: Shows non-blocking informational message; OpenStreetMap remains available and is the default
 - **Fallback**: User can manually switch to OpenStreetMap via engine selector
 - **Attribution**: Google Maps attribution displayed when active
 
@@ -138,7 +137,6 @@ The UI clearly distinguishes:
 ```env
 # Frontend (Vite)
 VITE_YOLO_API_URL=http://localhost:8000
-VITE_GOOGLE_MAPS_API_KEY=your_google_maps_key  # Optional, for Google Maps engine only
 
 # Backend (Python)
 YOLO_MODEL=yolov8n.pt
@@ -146,8 +144,7 @@ YOLO_CONFIDENCE=0.35
 ```
 
 **Notes:**
-- `VITE_GOOGLE_MAPS_API_KEY` is **optional** - only needed for Google Maps engine
-- OpenStreetMap (default) requires **no API key** and works out of the box
+- `- OpenStreetMap (default) requires **no API key** and works out of the box
 - Never hardcode API keys in frontend code - use environment variables only
 - The app will show a non-blocking message if Google Maps is selected but no API key is configured
 
@@ -155,22 +152,22 @@ YOLO_CONFIDENCE=0.35
 
 | Test | Result |
 |------|--------|
-| TypeScript compilation | ✅ Pass |
-| Production build | ✅ Pass |
-| Python syntax check | ✅ Pass |
-| Database migration (new DB) | ✅ Pass |
-| Session creation with location | ✅ Pass |
-| Session creation without location | ✅ Pass (NULLs stored) |
-| Session retrieval with location | ✅ Pass |
-| Session retrieval without location | ✅ Pass (NULLs returned) |
-| API response includes location fields | ✅ Verified |
+| TypeScript compilation | âœ… Pass |
+| Production build | âœ… Pass |
+| Python syntax check | âœ… Pass |
+| Database migration (new DB) | âœ… Pass |
+| Session creation with location | âœ… Pass |
+| Session creation without location | âœ… Pass (NULLs stored) |
+| Session retrieval with location | âœ… Pass |
+| Session retrieval without location | âœ… Pass (NULLs returned) |
+| API response includes location fields | âœ… Verified |
 
 ## Tests Not Performed (Environment Limitation)
 
-- ❌ Live end-to-end with video upload + location
-- ❌ Browser rendering of session markers on map
-- ❌ Google Maps engine with traffic layer
-- ❌ Overpass API / TomTom integration
+- âŒ Live end-to-end with video upload + location
+- âŒ Browser rendering of session markers on map
+- âŒ Google Maps engine with traffic layer
+- âŒ Overpass API / TomTom integration
 
 ## Manual Verification Steps
 
@@ -197,17 +194,17 @@ YOLO_CONFIDENCE=0.35
    - Go to "Live Map" section
    - Select "OpenStreetMap" engine
    - Session markers should appear (purple=video, cyan=camera)
-   - Click marker → popup with session details
+   - Click marker â†’ popup with session details
    - Legend shows session count and OSM attribution
 
 5. **Traffic History**:
    - Go to "Traffic History" section
-   - Expand session with coordinates → "View on Map" link
-   - Click → opens OSM at session location
+   - Expand session with coordinates â†’ "View on Map" link
+   - Click â†’ opens OSM at session location
 
 6. **Traffic Analytics**:
    - Go to "Traffic Analytics" section
-   - Expand session → location coordinates displayed
+   - Expand session â†’ location coordinates displayed
    - "View on Map" link opens OSM
 
 ## Files Changed

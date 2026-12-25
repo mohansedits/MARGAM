@@ -23,10 +23,10 @@ export function Header() {
         <a href="#dashboard" className="flex items-center gap-2.5">
           <img
             src="/assets/margam-logo-CRuc3LF_.png"
-            alt="MARGAM logo"
-            width={36}
-            height={36}
-            className="size-9 rounded-lg object-contain shadow-sm"
+            alt="MARGAM — Emergency Response, Priority First"
+            width={1536}
+            height={1024}
+            className="h-10 w-auto rounded-lg bg-white object-contain shadow-sm"
           />
           <div className="leading-tight">
             <div className="text-lg font-extrabold tracking-[0.12em] text-foreground">MARGAM</div>
